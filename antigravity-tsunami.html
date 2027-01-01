@@ -1,0 +1,2499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>200m Megatsunami — Sunset Coastal City</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #06070c;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  #fade-overlay {
+    position: fixed; inset: 0;
+    background: #040508;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 5;
+  }
+
+  #hud {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    transition: opacity 0.16s ease;
+    color: rgba(255, 246, 236, 0.92);
+  }
+  #hud.hidden {
+    opacity: 0 !important;
+    visibility: hidden;
+  }
+
+  .vignette {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    background: radial-gradient(ellipse at center, transparent 58%, rgba(4, 6, 12, 0.48) 100%);
+  }
+
+  .top-left {
+    position: absolute;
+    top: 26px; left: 32px;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.72);
+  }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: rgba(255, 196, 138, 0.85);
+    margin-bottom: 5px;
+    font-weight: 600;
+  }
+  .title {
+    font-size: 24px;
+    font-weight: 300;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    line-height: 1.1;
+  }
+  .title strong { font-weight: 600; color: #fff; }
+
+  .top-right {
+    position: absolute;
+    top: 26px; right: 32px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+  }
+  .metric-row {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: rgba(255, 240, 224, 0.78);
+    margin-bottom: 4px;
+  }
+  .metric-row span {
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .bottom-bar {
+    position: absolute;
+    left: 32px; right: 32px; bottom: 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .phase-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+  }
+  #phase-label {
+    font-size: 14px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-weight: 500;
+    color: rgba(255, 244, 232, 0.94);
+  }
+  .controls-hint {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 238, 220, 0.72);
+  }
+  .controls-hint kbd {
+    display: inline-block;
+    padding: 2px 6px;
+    margin: 0 3px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 235, 215, 0.35);
+    background: rgba(10, 14, 24, 0.45);
+    font-family: inherit;
+    font-weight: 600;
+    color: #fff;
+  }
+
+  .progress-track {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(255, 240, 224, 0.18);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  #progress-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #ffba6b 0%, #ff7a45 55%, #76e3dc 100%);
+    box-shadow: 0 0 12px rgba(255, 142, 74, 0.75);
+  }
+  .marker {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.42);
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<div class="vignette"></div>
+<div id="fade-overlay"></div>
+<div id="hud">
+  <div class="top-left">
+    <div class="eyebrow">Cinematic Coastal Simulation</div>
+    <div class="title"><strong>200M</strong> Megatsunami</div>
+  </div>
+  <div class="top-right">
+    <div class="metric-row">TIME <span id="time-readout">00.0</span> / 20.0s</div>
+    <div class="metric-row">WAVE CREST <span id="wave-readout">0</span>m &middot; <span id="fps-readout">60</span> FPS</div>
+  </div>
+  <div class="bottom-bar">
+    <div class="phase-row">
+      <div id="phase-label">I. Calm Sunset &mdash; The Sea Pulls Back</div>
+      <div class="controls-hint"><kbd>R</kbd> Restart &nbsp;&middot;&nbsp; <kbd>H</kbd> Hide Text</div>
+    </div>
+    <div class="progress-track">
+      <div id="progress-fill"></div>
+      <div class="marker" style="left:25%"></div>
+      <div class="marker" style="left:60%"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ============================================================================
+// DETERMINISTIC RNG & MATH HELPERS
+// ============================================================================
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const smootherstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * t * (t * (t * 6 - 15) + 10);
+};
+
+// Lightweight BufferGeometry merger for static city batches (keeps draw calls low)
+function mergeGeometries(geos) {
+  let totalVerts = 0;
+  let totalIndices = 0;
+  for (let i = 0; i < geos.length; i++) {
+    const g = geos[i];
+    totalVerts += g.attributes.position.count;
+    totalIndices += g.index ? g.index.count : g.attributes.position.count;
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+  const indices = new Uint32Array(totalIndices);
+
+  let vOffset = 0;
+  let iOffset = 0;
+  for (let i = 0; i < geos.length; i++) {
+    const g = geos[i];
+    const pos = g.attributes.position;
+    const norm = g.attributes.normal;
+    const uv = g.attributes.uv;
+    const count = pos.count;
+
+    positions.set(pos.array, vOffset * 3);
+    if (norm) normals.set(norm.array, vOffset * 3);
+    if (uv) uvs.set(uv.array, vOffset * 2);
+
+    if (g.index) {
+      const idx = g.index.array;
+      for (let k = 0; k < idx.length; k++) {
+        indices[iOffset + k] = idx[k] + vOffset;
+      }
+      iOffset += idx.length;
+    } else {
+      for (let k = 0; k < count; k++) {
+        indices[iOffset + k] = vOffset + k;
+      }
+      iOffset += count;
+    }
+    vOffset += count;
+    g.dispose();
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  merged.setIndex(new THREE.BufferAttribute(indices, 1));
+  return merged;
+}
+
+// ============================================================================
+// CORE RENDERER, SCENE, CAMERA
+// ============================================================================
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  stencil: false
+});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const FOG_COLOR = new THREE.Color(0xc97b63);
+scene.fog = new THREE.FogExp2(FOG_COLOR, 0.00058);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.8, 5200);
+
+// Sun direction: low golden sunset out over the ocean, slightly offset left
+const SUN_DIR = new THREE.Vector3(-0.22, 0.092, 0.971).normalize();
+
+// Shared wave uniforms injected into city/beach shaders for analytical tsunami shadow + wetness
+const sharedWaveUniforms = {
+  uTime: { value: 0 },
+  uWaveZ: { value: 1300 },
+  uWaveH: { value: 0 },
+  uFloodFrontZ: { value: 50 },
+  uFloodLevel: { value: -10 },
+  uSunDir: { value: SUN_DIR.clone() },
+  uDrawback: { value: 0 }
+};
+
+// ============================================================================
+// PROCEDURAL SUNSET SKY DOME + PMREM ENVIRONMENT MAP
+// ============================================================================
+const skyGeo = new THREE.SphereGeometry(4200, 48, 32);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  fog: false,
+  uniforms: {
+    uSunDir: { value: SUN_DIR.clone() },
+    uTime: { value: 0 }
+  },
+  vertexShader: /* glsl */`
+    varying vec3 vWorldDir;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldDir = normalize(position);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    varying vec3 vWorldDir;
+    uniform vec3 uSunDir;
+    uniform float uTime;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+    float noise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+      for (int i = 0; i < 4; i++) {
+        v += a * noise(p);
+        p = rot * p * 2.03;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    void main() {
+      vec3 d = normalize(vWorldDir);
+      float elev = max(d.y, -0.05);
+      float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
+
+      // Sunset sky gradient: deep twilight indigo -> plum rose -> fiery amber -> molten horizon
+      vec3 zenithCol = vec3(0.075, 0.115, 0.25);
+      vec3 midSkyCol = vec3(0.36, 0.22, 0.34);
+      vec3 lowSkyCol = vec3(0.86, 0.41, 0.25);
+      vec3 horizCol  = vec3(1.05, 0.62, 0.30);
+
+      float h1 = smoothstep(0.0, 0.18, elev);
+      float h2 = smoothstep(0.12, 0.65, elev);
+      vec3 col = mix(horizCol, lowSkyCol, smoothstep(0.0, 0.07, elev));
+      col = mix(col, midSkyCol, h1);
+      col = mix(col, zenithCol, h2);
+
+      // Opposite-of-sun twilight belt (Belt of Venus)
+      float antiSun = clamp(-dot(d.xz, normalize(uSunDir.xz)), 0.0, 1.0);
+      col = mix(col, vec3(0.24, 0.20, 0.32), antiSun * smoothstep(0.35, 0.0, elev) * 0.48);
+
+      // Atmospheric Mie sunset glow around the sun
+      float mieWide = pow(sunDot, 5.0);
+      float mieTight = pow(sunDot, 42.0);
+      float sunDisc = smoothstep(0.99935, 0.99972, dot(d, normalize(uSunDir)));
+      col += vec3(1.0, 0.52, 0.20) * mieWide * 0.62 * smoothstep(0.45, -0.02, elev);
+      col += vec3(1.45, 0.92, 0.48) * mieTight * 0.85;
+      col += vec3(3.4, 2.6, 1.65) * sunDisc * smoothstep(-0.015, 0.01, d.y);
+
+      // Procedural high sunset clouds
+      if (d.y > 0.015) {
+        vec2 cloudUV = d.xz / (d.y + 0.14) * 1.15 + vec2(uTime * 0.004, -uTime * 0.002);
+        float c1 = fbm(cloudUV * vec2(1.1, 1.6));
+        float c2 = fbm(cloudUV * 2.4 + vec2(3.1, -1.7));
+        float cloudMask = smoothstep(0.48, 0.78, c1 * 0.75 + c2 * 0.35);
+        cloudMask *= smoothstep(0.015, 0.11, d.y) * smoothstep(0.88, 0.24, d.y);
+
+        // Clouds lit dramatically from underneath by the sunset
+        vec3 cloudDark = vec3(0.18, 0.13, 0.21);
+        vec3 cloudWarm = vec3(1.12, 0.47, 0.26);
+        vec3 cloudRim  = vec3(1.45, 0.88, 0.44);
+        float lit = clamp(pow(sunDot, 2.5) * 1.15 + (1.0 - c2) * 0.38, 0.0, 1.0);
+        vec3 cloudCol = mix(cloudDark, cloudWarm, smoothstep(0.15, 0.75, lit));
+        cloudCol = mix(cloudCol, cloudRim, pow(sunDot, 8.0) * smoothstep(0.35, 0.8, 1.0 - c1));
+
+        col = mix(col, cloudCol, cloudMask * 0.74);
+      }
+
+      // Horizon haze band
+      float haze = exp(-abs(d.y) * 18.0);
+      col = mix(col, vec3(0.92, 0.56, 0.36) * (0.75 + 0.5 * mieWide), haze * 0.38);
+
+      // Below horizon dark sea-bounce for reflections
+      if (d.y < 0.0) {
+        col = mix(col, vec3(0.06, 0.09, 0.14), smoothstep(0.0, -0.18, d.y));
+      }
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+scene.add(skyMesh);
+
+// Bake PMREM environment map from the procedural sunset sky for realistic skyscraper glass reflections
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  const envSky = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), skyMat);
+  envScene.add(envSky);
+  const envRT = pmrem.fromScene(envScene, 0.03);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 0.85;
+  envSky.geometry.dispose();
+  pmrem.dispose();
+}
+
+// ============================================================================
+// LIGHTING & SHADOWS
+// ============================================================================
+const sunLight = new THREE.DirectionalLight(0xffa45e, 3.6);
+sunLight.position.copy(SUN_DIR).multiplyScalar(680);
+sunLight.target.position.set(0, 40, -160);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 140;
+sunLight.shadow.camera.far = 1450;
+sunLight.shadow.camera.left = -360;
+sunLight.shadow.camera.right = 360;
+sunLight.shadow.camera.top = 310;
+sunLight.shadow.camera.bottom = -260;
+sunLight.shadow.bias = -0.0005;
+sunLight.shadow.normalBias = 0.65;
+scene.add(sunLight);
+scene.add(sunLight.target);
+
+const hemiLight = new THREE.HemisphereLight(0x886ea6, 0x262028, 1.05);
+scene.add(hemiLight);
+
+// Subtle cool twilight fill from the landward sky
+const fillLight = new THREE.DirectionalLight(0x6d84b8, 0.55);
+fillLight.position.set(240, 180, -450);
+scene.add(fillLight);
+
+// ============================================================================
+// PROCEDURAL CANVAS TEXTURES (NO EXTERNAL IMAGES)
+// ============================================================================
+function createFacadeTextures(styleIndex, seed) {
+  const rand = mulberry32(seed);
+  const w = 512, h = 1024;
+  const cDiff = document.createElement('canvas');
+  const cRough = document.createElement('canvas');
+  const cEmiss = document.createElement('canvas');
+  cDiff.width = cRough.width = cEmiss.width = w;
+  cDiff.height = cRough.height = cEmiss.height = h;
+
+  const dCtx = cDiff.getContext('2d');
+  const rCtx = cRough.getContext('2d');
+  const eCtx = cEmiss.getContext('2d');
+
+  // Base palettes per architectural style
+  const styles = [
+    // 0: Sleek blue-teal glass curtain wall
+    { frame: '#2a3747', glassA: '#1c3245', glassB: '#2d4b63', roughFrame: 170, roughGlass: 32, cols: 10, rows: 28, padX: 4, padY: 6 },
+    // 1: Warm bronze / champagne corporate tower
+    { frame: '#4a3d36', glassA: '#302b2b', glassB: '#4c4138', roughFrame: 155, roughGlass: 38, cols: 8, rows: 24, padX: 5, padY: 7 },
+    // 2: Coastal concrete & recessed hotel balconies
+    { frame: '#c9bfb4', glassA: '#1b2733', glassB: '#263847', roughFrame: 215, roughGlass: 45, cols: 6, rows: 22, padX: 9, padY: 11 },
+    // 3: Obsidian charcoal glass tower
+    { frame: '#191d24', glassA: '#111822', glassB: '#1d2938', roughFrame: 140, roughGlass: 26, cols: 12, rows: 32, padX: 3, padY: 5 }
+  ];
+  const st = styles[styleIndex % styles.length];
+
+  // Fill frames
+  dCtx.fillStyle = st.frame;
+  dCtx.fillRect(0, 0, w, h);
+  rCtx.fillStyle = `rgb(${st.roughFrame},${st.roughFrame},${st.roughFrame})`;
+  rCtx.fillRect(0, 0, w, h);
+  eCtx.fillStyle = '#000000';
+  eCtx.fillRect(0, 0, w, h);
+
+  const cellW = w / st.cols;
+  const cellH = h / st.rows;
+
+  // Subtle horizontal concrete/spandrel variation
+  for (let row = 0; row < st.rows; row++) {
+    const y = row * cellH;
+    const isMechFloor = (row === 0 || row === Math.floor(st.rows * 0.52));
+    const floorLitProb = isMechFloor ? 0.04 : (0.18 + rand() * 0.34);
+
+    if (isMechFloor) {
+      dCtx.fillStyle = 'rgba(0,0,0,0.28)';
+      dCtx.fillRect(0, y, w, cellH);
+    }
+
+    for (let col = 0; col < st.cols; col++) {
+      const x = col * cellW;
+      const wx = x + st.padX;
+      const wy = y + st.padY;
+      const ww = cellW - st.padX * 2;
+      const wh = cellH - st.padY * 2;
+
+      // Glass panel gradient (slight sky/interior depth)
+      const g = dCtx.createLinearGradient(wx, wy, wx, wy + wh);
+      const tone = rand();
+      g.addColorStop(0, tone > 0.5 ? st.glassB : st.glassA);
+      g.addColorStop(1, '#101822');
+      dCtx.fillStyle = g;
+      dCtx.fillRect(wx, wy, ww, wh);
+
+      // Smooth glass roughness
+      const rg = st.roughGlass + Math.floor(rand() * 20);
+      rCtx.fillStyle = `rgb(${rg},${rg},${rg})`;
+      rCtx.fillRect(wx, wy, ww, wh);
+
+      // Warm lit interior windows at sunset
+      if (rand() < floorLitProb) {
+        const warmShift = rand();
+        const cr = 255;
+        const cg = Math.floor(178 + warmShift * 56);
+        const cb = Math.floor(95 + warmShift * 78);
+        const bright = 0.45 + rand() * 0.55;
+        eCtx.fillStyle = `rgb(${Math.floor(cr * bright)},${Math.floor(cg * bright)},${Math.floor(cb * bright)})`;
+        // Partial blinds variation
+        const blindH = wh * (0.55 + rand() * 0.45);
+        eCtx.fillRect(wx + 1, wy + (wh - blindH), ww - 2, blindH - 1);
+
+        // Slightly tint diffuse too
+        dCtx.fillStyle = `rgba(${cr},${cg},${cb},0.22)`;
+        dCtx.fillRect(wx + 1, wy + 1, ww - 2, wh - 2);
+      }
+
+      // Balcony rail detail for coastal concrete hotels
+      if (styleIndex === 2) {
+        dCtx.fillStyle = 'rgba(230,222,212,0.55)';
+        dCtx.fillRect(wx - 2, wy + wh - 4, ww + 4, 4);
+      }
+    }
+  }
+
+  const makeTex = (canvas, isSRGB) => {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    if (isSRGB) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+  return {
+    map: makeTex(cDiff, true),
+    roughnessMap: makeTex(cRough, false),
+    emissiveMap: makeTex(cEmiss, true)
+  };
+}
+
+function createStreetTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#24262c';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle asphalt grain
+  const rand = mulberry32(991);
+  for (let i = 0; i < 4500; i++) {
+    const v = 30 + Math.floor(rand() * 26);
+    ctx.fillStyle = `rgba(${v},${v},${v + 4},0.35)`;
+    ctx.fillRect(rand() * 512, rand() * 512, 2, 2);
+  }
+  // Faint road grid & sidewalks
+  ctx.strokeStyle = 'rgba(210, 198, 175, 0.22)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, 492, 492);
+  ctx.strokeStyle = 'rgba(245, 196, 84, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([14, 14]);
+  ctx.beginPath();
+  ctx.moveTo(256, 0); ctx.lineTo(256, 512);
+  ctx.moveTo(0, 256); ctx.lineTo(512, 256);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 16);
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSandTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#a4896a';
+  ctx.fillRect(0, 0, 512, 512);
+  const rand = mulberry32(442);
+  // Subtle tidal ripple bands
+  for (let y = 0; y < 512; y += 6) {
+    const shade = Math.sin(y * 0.14) * 10;
+    ctx.fillStyle = `rgba(${150 + shade},${126 + shade},${96 + shade},0.28)`;
+    ctx.fillRect(0, y, 512, 4);
+  }
+  for (let i = 0; i < 6000; i++) {
+    const b = 110 + Math.floor(rand() * 55);
+    ctx.fillStyle = `rgba(${b},${b - 18},${b - 38},0.28)`;
+    ctx.fillRect(rand() * 512, rand() * 512, 2, 2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(18, 6);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSoftPuffTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  const rand = mulberry32(7331);
+  // Irregular wispy asymmetric spray/mist cloud (never a hard circular orb)
+  for (let i = 0; i < 24; i++) {
+    const ang = rand() * Math.PI * 2;
+    const dist = Math.pow(rand(), 0.7) * 30;
+    const cx = 64 + Math.cos(ang) * dist;
+    const cy = 64 + Math.sin(ang) * dist * 0.82;
+    const r = 14 + rand() * 26;
+    const alpha = 0.08 + rand() * 0.14;
+    const grad = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+    grad.addColorStop(0, `rgba(255,255,255,${alpha.toFixed(3)})`);
+    grad.addColorStop(0.55, `rgba(255,255,255,${(alpha * 0.35).toFixed(3)})`);
+    grad.addColorStop(1, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ============================================================================
+// SHADER PATCH: TSUNAMI WAVE ECLIPSE SHADOW & FLOOD WETNESS ON CITY/BEACH
+// ============================================================================
+function enhanceMaterialWithWaveEffects(mat, opts = {}) {
+  const isBeach = !!opts.isBeach;
+  const allowSubmergedBlackout = !!opts.blackoutEmissive;
+
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWaveZ = sharedWaveUniforms.uWaveZ;
+    shader.uniforms.uWaveH = sharedWaveUniforms.uWaveH;
+    shader.uniforms.uFloodFrontZ = sharedWaveUniforms.uFloodFrontZ;
+    shader.uniforms.uFloodLevel = sharedWaveUniforms.uFloodLevel;
+    shader.uniforms.uSunDir = sharedWaveUniforms.uSunDir;
+    shader.uniforms.uDrawback = sharedWaveUniforms.uDrawback;
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', /* glsl */`
+        #include <common>
+        varying vec3 vWaveWorldPos;
+      `)
+      .replace('#include <worldpos_vertex>', /* glsl */`
+        #include <worldpos_vertex>
+        vec4 wpc = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wpc = instanceMatrix * wpc;
+        #endif
+        vWaveWorldPos = (modelMatrix * wpc).xyz;
+      `);
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', /* glsl */`
+        #include <common>
+        varying vec3 vWaveWorldPos;
+        uniform float uWaveZ;
+        uniform float uWaveH;
+        uniform float uFloodFrontZ;
+        uniform float uFloodLevel;
+        uniform vec3 uSunDir;
+        uniform float uDrawback;
+      `)
+      .replace('#include <roughnessmap_fragment>', /* glsl */`
+        #include <roughnessmap_fragment>
+        ${isBeach ? `
+          // Exposed wet sand glistens as tide pulls back
+          float wetBand = smoothstep(32.0, 58.0, vWaveWorldPos.z);
+          roughnessFactor = mix(roughnessFactor, 0.14, wetBand);
+        ` : `
+          // Wet splash darkening on lower building/street walls behind flood front
+          float floodedZone = smoothstep(uFloodFrontZ - 18.0, uFloodFrontZ + 35.0, vWaveWorldPos.z);
+          float wetWall = floodedZone * smoothstep(uFloodLevel + 18.0, uFloodLevel - 2.0, vWaveWorldPos.y);
+          roughnessFactor = mix(roughnessFactor, 0.18, wetWall * 0.85);
+        `}
+      `)
+      .replace('#include <color_fragment>', /* glsl */`
+        #include <color_fragment>
+        ${isBeach ? `
+          float wetSand = smoothstep(26.0, 62.0, vWaveWorldPos.z);
+          diffuseColor.rgb *= mix(1.0, 0.46, wetSand);
+        ` : `
+          float floodedZoneC = smoothstep(uFloodFrontZ - 18.0, uFloodFrontZ + 35.0, vWaveWorldPos.z);
+          float wetWallC = floodedZoneC * smoothstep(uFloodLevel + 16.0, uFloodLevel - 2.0, vWaveWorldPos.y);
+          diffuseColor.rgb *= mix(1.0, 0.56, wetWallC);
+        `}
+      `)
+      .replace('#include <emissivemap_fragment>', /* glsl */`
+        #include <emissivemap_fragment>
+        ${allowSubmergedBlackout ? `
+          float fzE = smoothstep(uFloodFrontZ - 10.0, uFloodFrontZ + 26.0, vWaveWorldPos.z);
+          float submergedE = fzE * smoothstep(uFloodLevel + 12.0, uFloodLevel - 2.0, vWaveWorldPos.y);
+          totalEmissiveRadiance *= (1.0 - submergedE * 0.92);
+        ` : ''}
+      `)
+      .replace('#include <lights_fragment_end>', /* glsl */`
+        #include <lights_fragment_end>
+        // Analytical 200m tsunami shadow sweeping over the beach and skyscrapers
+        if (uWaveH > 6.0 && uWaveZ > vWaveWorldPos.z) {
+          float distToWave = uWaveZ - vWaveWorldPos.z;
+          float rayYAtWave = vWaveWorldPos.y + distToWave * (uSunDir.y / max(uSunDir.z, 0.1));
+          float xTaper = 1.0 - 0.16 * smoothstep(320.0, 1100.0, abs(vWaveWorldPos.x));
+          float effectiveH = uWaveH * xTaper;
+          float waveLit = smoothstep(effectiveH - 30.0, effectiveH + 22.0, rayYAtWave);
+          float shadowFactor = mix(0.18, 1.0, waveLit);
+          reflectedLight.directDiffuse *= shadowFactor;
+          reflectedLight.directSpecular *= shadowFactor;
+        }
+      `);
+  };
+  return mat;
+}
+
+// ============================================================================
+// TERRAIN: SLOPING BEACH, SEAWALL, CITY GROUND, DISTANT COASTAL HEADLANDS
+// ============================================================================
+function beachHeightAt(z) {
+  if (z <= 0) return 4.5;
+  if (z <= 34) return lerp(2.6, 0.05, smoothstep(0, 34, z));
+  return lerp(0.05, -15.5, smoothstep(34, 380, z));
+}
+
+// Beach & seabed mesh (z = 0 to +420, x = -1400 to +1400)
+{
+  const segX = 72, segZ = 54;
+  const geo = new THREE.PlaneGeometry(2800, 440, segX, segZ);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i) + 216; // spans z = -4 .. +436
+    let y = beachHeightAt(z);
+    // Subtle natural coastal sandbars & shoreline curve
+    y += Math.sin(x * 0.012 + z * 0.03) * 0.35 * smoothstep(10, 80, z);
+    y += Math.sin(x * 0.045) * 0.18 * smoothstep(20, 120, z);
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  const sandMat = enhanceMaterialWithWaveEffects(new THREE.MeshStandardMaterial({
+    map: createSandTexture(),
+    roughness: 0.88,
+    metalness: 0.05
+  }), { isBeach: true });
+  const beachMesh = new THREE.Mesh(geo, sandMat);
+  beachMesh.receiveShadow = true;
+  scene.add(beachMesh);
+}
+
+// City ground plane (z = 0 to -850)
+{
+  const cityGroundGeo = new THREE.PlaneGeometry(2200, 860);
+  cityGroundGeo.rotateX(-Math.PI / 2);
+  cityGroundGeo.translate(0, 4.5, -430);
+  const cityGroundMat = enhanceMaterialWithWaveEffects(new THREE.MeshStandardMaterial({
+    map: createStreetTexture(),
+    color: 0x9ea2aa,
+    roughness: 0.72,
+    metalness: 0.08
+  }));
+  const cityGround = new THREE.Mesh(cityGroundGeo, cityGroundMat);
+  cityGround.receiveShadow = true;
+  scene.add(cityGround);
+
+  // Coastal seawall & beachfront boardwalk promenade
+  const seawallMat = enhanceMaterialWithWaveEffects(new THREE.MeshStandardMaterial({
+    color: 0xb4aba0,
+    roughness: 0.85,
+    metalness: 0.06
+  }));
+  const seawallGeo = new THREE.BoxGeometry(1500, 6.2, 6);
+  const seawall = new THREE.Mesh(seawallGeo, seawallMat);
+  seawall.position.set(0, 1.8, -1);
+  seawall.castShadow = true;
+  seawall.receiveShadow = true;
+  scene.add(seawall);
+
+  // Promenade concrete deck
+  const promGeo = new THREE.BoxGeometry(1500, 0.45, 22);
+  const prom = new THREE.Mesh(promGeo, seawallMat);
+  prom.position.set(0, 4.65, -13);
+  prom.receiveShadow = true;
+  scene.add(prom);
+
+  // Coastal Boulevard dark asphalt strip & Central Grand Avenue strip
+  const roadMat = enhanceMaterialWithWaveEffects(new THREE.MeshStandardMaterial({
+    color: 0x20232a,
+    roughness: 0.52,
+    metalness: 0.12
+  }));
+  const coastBlvd = new THREE.Mesh(new THREE.PlaneGeometry(1500, 30), roadMat);
+  coastBlvd.rotation.x = -Math.PI / 2;
+  coastBlvd.position.set(0, 4.58, -40);
+  coastBlvd.receiveShadow = true;
+  scene.add(coastBlvd);
+
+  const centralAve = new THREE.Mesh(new THREE.PlaneGeometry(46, 620), roadMat);
+  centralAve.rotation.x = -Math.PI / 2;
+  centralAve.position.set(0, 4.59, -350);
+  centralAve.receiveShadow = true;
+  scene.add(centralAve);
+
+  // Yellow dashed centerline along Coastal Blvd & Central Ave
+  const stripeMat = new THREE.MeshBasicMaterial({ color: 0xe6b84c });
+  const stripeGeos = [];
+  for (let x = -560; x <= 560; x += 22) {
+    const g = new THREE.PlaneGeometry(10, 0.45);
+    g.rotateX(-Math.PI / 2);
+    g.translate(x, 4.62, -40);
+    stripeGeos.push(g);
+  }
+  for (let z = -66; z >= -580; z -= 22) {
+    const g = new THREE.PlaneGeometry(0.45, 10);
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, 4.62, z);
+    stripeGeos.push(g);
+  }
+  scene.add(new THREE.Mesh(mergeGeometries(stripeGeos), stripeMat));
+}
+
+// Distant framing coastal headlands & mountains (zero floating horizon edges)
+{
+  const hillMat = new THREE.MeshStandardMaterial({
+    color: 0x292530,
+    roughness: 0.96,
+    metalness: 0.02
+  });
+  const rand = mulberry32(303);
+  const hillGeos = [];
+  const addRidge = (cx, cz, rx, rz, peakH, seedOffset) => {
+    const g = new THREE.ConeGeometry(1, 1, 7, 3);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let x = p.getX(i);
+      let y = p.getY(i) + 0.5;
+      let z = p.getZ(i);
+      const n = 0.78 + 0.35 * Math.sin(x * 5.2 + seedOffset) * Math.cos(z * 4.3 - seedOffset);
+      p.setXYZ(i, x * rx * n, y * peakH * (0.85 + 0.25 * n), z * rz * n);
+    }
+    g.translate(cx, -10, cz);
+    g.computeVertexNormals();
+    hillGeos.push(g);
+  };
+  // West & East coastal headlands framing the bay
+  addRidge(-880, 120, 420, 520, 175, 1.1);
+  addRidge(-1150, -260, 540, 620, 260, 2.3);
+  addRidge(920, 140, 460, 540, 190, 3.7);
+  addRidge(1180, -240, 560, 640, 275, 4.9);
+  // Distant mountain range far behind city
+  for (let i = -3; i <= 3; i++) {
+    addRidge(i * 360 + (rand() - 0.5) * 90, -1020 - rand() * 160, 340 + rand() * 140, 280 + rand() * 120, 220 + rand() * 180, i * 1.9);
+  }
+  const hills = new THREE.Mesh(mergeGeometries(hillGeos), hillMat);
+  scene.add(hills);
+}
+
+// ============================================================================
+// MODERN COASTAL CITY + HERO COLLAPSING SKYSCRAPERS
+// ============================================================================
+const facadeMaterials = [];
+for (let s = 0; s < 4; s++) {
+  const tex = createFacadeTextures(s, 1000 + s * 137);
+  const mat = enhanceMaterialWithWaveEffects(new THREE.MeshStandardMaterial({
+    map: tex.map,
+    roughnessMap: tex.roughnessMap,
+    emissive: new THREE.Color(0xffcfa0),
+    emissiveMap: tex.emissiveMap,
+    emissiveIntensity: s === 2 ? 0.95 : 1.25,
+    roughness: 0.72,
+    metalness: s === 2 ? 0.18 : 0.62
+  }), { blackoutEmissive: true });
+  facadeMaterials.push(mat);
+}
+
+const trimMat = enhanceMaterialWithWaveEffects(new THREE.MeshStandardMaterial({
+  color: 0x383c46,
+  roughness: 0.65,
+  metalness: 0.45
+}));
+
+const brokenCoreMat = enhanceMaterialWithWaveEffects(new THREE.MeshStandardMaterial({
+  color: 0x262528,
+  roughness: 0.92,
+  metalness: 0.15
+}));
+
+const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff3b2f });
+const crownGlowMat = new THREE.MeshBasicMaterial({ color: 0xffcf94 });
+const roofCapMat = enhanceMaterialWithWaveEffects(new THREE.MeshStandardMaterial({
+  color: 0x262930,
+  roughness: 0.90,
+  metalness: 0.12
+}));
+
+// Helper: create a textured box with proper UV tiling proportional to real meters
+function makeTowerBoxGeo(w, h, d, cx, cy, cz, tileW = 24, tileH = 48) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.attributes.uv;
+  const norm = g.attributes.normal;
+  for (let i = 0; i < uv.count; i++) {
+    const nx = Math.abs(norm.getX(i));
+    const ny = Math.abs(norm.getY(i));
+    const u = uv.getX(i);
+    const v = uv.getY(i);
+    if (ny > 0.5) {
+      uv.setXY(i, u * 0.1, v * 0.1);
+    } else if (nx > 0.5) {
+      uv.setXY(i, u * (d / tileW), v * (h / tileH));
+    } else {
+      uv.setXY(i, u * (w / tileW), v * (h / tileH));
+    }
+  }
+  g.translate(cx, cy, cz);
+  return g;
+}
+
+// Hero collapsible buildings (carefully positioned along the waterfront & Central Avenue)
+const collapseSpecs = [
+  { x: -46, z: -80,  w: 30, d: 28, h: 122, style: 0, hitT: 12.25, dirX:  0.42, dirZ: -0.90, roll:  0.22 },
+  { x:  46, z: -82,  w: 28, d: 26, h: 102, style: 2, hitT: 12.32, dirX: -0.35, dirZ: -0.93, roll: -0.20 },
+  { x: -124, z: -86, w: 34, d: 26, h: 86,  style: 2, hitT: 12.48, dirX:  0.18, dirZ: -0.98, roll:  0.15 },
+  { x:  128, z: -88, w: 30, d: 28, h: 112, style: 1, hitT: 12.55, dirX: -0.25, dirZ: -0.97, roll: -0.24 },
+  { x: -48, z: -158, w: 30, d: 30, h: 154, style: 1, hitT: 13.35, dirX:  0.58, dirZ: -0.81, roll:  0.28 },
+  { x:  50, z: -164, w: 28, d: 28, h: 138, style: 3, hitT: 13.65, dirX: -0.52, dirZ: -0.85, roll: -0.25 },
+  { x: -126, z: -168,w: 32, d: 28, h: 98,  style: 0, hitT: 14.05, dirX:  0.22, dirZ: -0.97, roll:  0.18 },
+  { x:  48, z: -244, w: 32, d: 30, h: 168, style: 0, hitT: 15.10, dirX: -0.62, dirZ: -0.78, roll: -0.30 }
+];
+
+const collapsibleBuildings = [];
+const buildingFootprints = []; // For collision avoidance with static generator
+
+function buildCollapsibleBuilding(spec) {
+  const groundY = 4.5;
+  const group = new THREE.Group();
+  group.position.set(spec.x, groundY, spec.z);
+
+  const mat = facadeMaterials[spec.style];
+  const baseH = spec.h * 0.24;
+  const midH  = spec.h * 0.30;
+  const topH  = spec.h * 0.46;
+
+  // 1. Anchored lower stump (remains cracked at base)
+  const baseMesh = new THREE.Mesh(makeTowerBoxGeo(spec.w, baseH, spec.d, 0, baseH * 0.5, 0), mat);
+  baseMesh.castShadow = true;
+  baseMesh.receiveShadow = true;
+  group.add(baseMesh);
+
+  // Exposed broken interior core stub inside stump
+  const coreMesh = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.72, baseH + 10, spec.d * 0.72), brokenCoreMat);
+  coreMesh.position.y = (baseH + 10) * 0.5;
+  group.add(coreMesh);
+
+  // 2. Mid-section that crumples and leans
+  const midPivot = new THREE.Group();
+  midPivot.position.set(0, baseH, 0);
+  const midMesh = new THREE.Mesh(makeTowerBoxGeo(spec.w * 0.96, midH, spec.d * 0.96, 0, midH * 0.5, 0), mat);
+  midMesh.castShadow = true;
+  midMesh.receiveShadow = true;
+  midPivot.add(midMesh);
+  const midInner = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.74, midH * 0.95, spec.d * 0.74), brokenCoreMat);
+  midInner.position.y = midH * 0.48;
+  midPivot.add(midInner);
+  group.add(midPivot);
+
+  // 3. Upper tower section that shears off dramatically and topples!
+  const topPivot = new THREE.Group();
+  topPivot.position.set(0, baseH + midH, 0);
+  const topMesh = new THREE.Mesh(makeTowerBoxGeo(spec.w * 0.90, topH, spec.d * 0.90, 0, topH * 0.5, 0), mat);
+  topMesh.castShadow = true;
+  topMesh.receiveShadow = true;
+  topPivot.add(topMesh);
+
+  // Rooftop dark concrete slab, mechanical penthouse & spire trim on top section
+  const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.91, 1.4, spec.d * 0.91), roofCapMat);
+  roofSlab.position.y = topH + 0.5;
+  topPivot.add(roofSlab);
+  const pent = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.52, 6.5, spec.d * 0.52), trimMat);
+  pent.position.y = topH + 4.0;
+  topPivot.add(pent);
+  const crown = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.92, 0.7, spec.d * 0.92), crownGlowMat);
+  crown.position.y = topH - 0.5;
+  topPivot.add(crown);
+  if (spec.h > 130) {
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 1.0, 22, 6), trimMat);
+    spire.position.y = topH + 16;
+    topPivot.add(spire);
+  }
+  group.add(topPivot);
+
+  scene.add(group);
+  buildingFootprints.push({ x: spec.x, z: spec.z, r: Math.max(spec.w, spec.d) * 0.75 });
+
+  collapsibleBuildings.push({
+    spec,
+    group,
+    midPivot,
+    topPivot,
+    baseH,
+    midH,
+    topH
+  });
+}
+
+for (const s of collapseSpecs) buildCollapsibleBuilding(s);
+
+// Build dense static modern coastal skyline (merged by material for ultra-low draw calls!)
+{
+  const rand = mulberry32(2027);
+  const buckets = [[], [], [], []];
+  const trimBucket = [];
+  const beaconBucket = [];
+  const crownBucket = [];
+  const groundY = 4.5;
+
+  const isBlocked = (x, z, w, d) => {
+    // Keep Central Grand Avenue completely clear (|x| < 29)
+    if (Math.abs(x) - w * 0.5 < 27) return true;
+    // Keep cross streets clear
+    const crossStreets = [-122, -206, -290, -378, -468];
+    for (const cz of crossStreets) {
+      if (Math.abs(z - cz) < d * 0.5 + 9) return true;
+    }
+    // Keep secondary avenues clear
+    const sideAves = [-180, 180, -320, 320];
+    for (const ax of sideAves) {
+      if (Math.abs(x - ax) < w * 0.5 + 9) return true;
+    }
+    // Avoid overlapping collapsible buildings
+    const rad = Math.max(w, d) * 0.68;
+    for (const fp of buildingFootprints) {
+      const dx = x - fp.x, dz = z - fp.z;
+      if (dx * dx + dz * dz < (rad + fp.r + 7) * (rad + fp.r + 7)) return true;
+    }
+    return false;
+  };
+
+  const addStaticTower = (x, z, w, d, h, style) => {
+    // Respect camera pullback clearance corridor (x: 10..150, z: -340..-460)
+    if (x > 8 && x < 165 && z < -330 && z > -465) {
+      h = Math.min(h, 118);
+    }
+    // Podium base
+    const hasPodium = h > 85 && rand() > 0.35;
+    let curY = groundY;
+    if (hasPodium) {
+      const podH = 12 + rand() * 8;
+      buckets[style].push(makeTowerBoxGeo(w * 1.12, podH, d * 1.12, x, curY + podH * 0.5, z));
+      trimBucket.push(makeTowerBoxGeo(w * 1.14, 1.2, d * 1.14, x, curY + podH + 0.6, z));
+      curY += podH;
+    }
+
+    // Main shaft (optionally tiered/setback for modern skyline silhouette)
+    const tiers = h > 165 ? 3 : (h > 105 && rand() > 0.4 ? 2 : 1);
+    const remH = h - (curY - groundY);
+    let tw = w, td = d;
+    for (let t = 0; t < tiers; t++) {
+      const frac = tiers === 1 ? 1 : (tiers === 2 ? (t === 0 ? 0.64 : 0.36) : (t === 0 ? 0.50 : t === 1 ? 0.32 : 0.18));
+      const th = remH * frac;
+      buckets[style].push(makeTowerBoxGeo(tw, th, td, x, curY + th * 0.5, z));
+      curY += th;
+      if (t < tiers - 1) {
+        trimBucket.push(makeTowerBoxGeo(tw + 0.8, 1.1, td + 0.8, x, curY + 0.5, z));
+        tw *= 0.78;
+        td *= 0.78;
+      }
+    }
+
+    // Rooftop dark concrete cap, HVAC / mechanical penthouse, spires, aviation beacons
+    trimBucket.push(makeTowerBoxGeo(tw + 0.3, 1.4, td + 0.3, x, curY + 0.4, z));
+    trimBucket.push(makeTowerBoxGeo(tw * 0.56, 4 + rand() * 5, td * 0.56, x, curY + 3.2, z));
+    if (h > 135) {
+      crownBucket.push(makeTowerBoxGeo(tw + 0.5, 0.75, td + 0.5, x, curY - 0.7, z));
+    }
+    if (h > 185) {
+      const spireH = 24 + rand() * 28;
+      const sg = new THREE.CylinderGeometry(0.3, 1.3, spireH, 6);
+      sg.translate(x, curY + 5 + spireH * 0.5, z);
+      trimBucket.push(sg);
+      const bg = new THREE.SphereGeometry(1.15, 6, 6);
+      bg.translate(x, curY + 5 + spireH, z);
+      beaconBucket.push(bg);
+    }
+
+    buildingFootprints.push({ x, z, r: Math.max(w, d) * 0.56 });
+  };
+
+  // Landmark surviving supertall towers (gives awe-inspiring 200m scale comparison!)
+  const landmarks = [
+    { x: -86,  z: -154, w: 36, d: 34, h: 248, style: 0 }, // Iconic West Supertall (248m!)
+    { x:  92,  z: -162, w: 34, d: 34, h: 226, style: 3 }, // Iconic East Obsidian Tower (226m)
+    { x: -56,  z: -248, w: 38, d: 36, h: 274, style: 0 }, // Tallest Spire in City (274m!)
+    { x:  124, z: -252, w: 36, d: 34, h: 215, style: 1 }, // Golden Bronze Landmark (215m)
+    { x: -150, z: -246, w: 34, d: 34, h: 196, style: 3 },
+    { x: -88,  z: -332, w: 38, d: 36, h: 238, style: 1 },
+    { x: -230, z: -156, w: 34, d: 30, h: 178, style: 0 },
+    { x:  230, z: -164, w: 34, d: 30, h: 184, style: 0 },
+    { x: -86,  z: -84,  w: 30, d: 26, h: 144, style: 1 }, // Surviving beachfront tower right beside collapsing ones
+    { x:  88,  z: -84,  w: 30, d: 26, h: 136, style: 0 }
+  ];
+  for (const lm of landmarks) addStaticTower(lm.x, lm.z, lm.w, lm.d, lm.h, lm.style);
+
+  // Fill coastal metropolis grid with ~175 varied modern skyscrapers & mid-rises
+  for (let gx = -440; gx <= 440; gx += 38) {
+    for (let gz = -82; gz >= -560; gz -= 40) {
+      const x = gx + (rand() - 0.5) * 12;
+      const z = gz + (rand() - 0.5) * 12;
+      const w = 20 + rand() * 14;
+      const d = 18 + rand() * 14;
+      if (isBlocked(x, z, w, d)) continue;
+
+      // Height profile: tall downtown core, stepping down gently toward far flanks & deep background
+      const distCenter = Math.hypot(x * 0.65, (z + 220) * 0.72);
+      const coreFactor = Math.exp(-(distCenter * distCenter) / (260 * 260));
+      let h = 28 + coreFactor * 145 + rand() * (45 + coreFactor * 70);
+      // Beachfront row slightly shorter hotels/condos so supertalls loom behind them
+      if (z > -110) h = Math.min(h, 52 + rand() * 58);
+
+      const style = z > -115 && rand() < 0.52 ? 2 : Math.floor(rand() * 4);
+      addStaticTower(x, z, w, d, h, style);
+    }
+  }
+
+  for (let s = 0; s < 4; s++) {
+    if (buckets[s].length === 0) continue;
+    const m = new THREE.Mesh(mergeGeometries(buckets[s]), facadeMaterials[s]);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+  }
+  if (trimBucket.length) {
+    const tm = new THREE.Mesh(mergeGeometries(trimBucket), trimMat);
+    tm.castShadow = true;
+    tm.receiveShadow = true;
+    scene.add(tm);
+  }
+  if (crownBucket.length) {
+    scene.add(new THREE.Mesh(mergeGeometries(crownBucket), crownGlowMat));
+  }
+  if (beaconBucket.length) {
+    scene.add(new THREE.Mesh(mergeGeometries(beaconBucket), beaconMat));
+  }
+}
+
+// ============================================================================
+// WATERFRONT DETAILS: PIER, STRANDED BOATS, PALM TREES, STREETLAMPS, CARS, BIRDS
+// ============================================================================
+// 1. Coastal Pier (exposed completely during 0-5s drawback, smashed at t=11.4s)
+const pierGroup = new THREE.Group();
+{
+  const woodMat = enhanceMaterialWithWaveEffects(new THREE.MeshStandardMaterial({
+    color: 0x6b5746, roughness: 0.9, metalness: 0.05
+  }));
+  const deckGeo = new THREE.BoxGeometry(11, 1.2, 165);
+  const deck = new THREE.Mesh(deckGeo, woodMat);
+  deck.position.set(70, 4.4, 82);
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  pierGroup.add(deck);
+
+  const pilGeos = [];
+  for (let z = 12; z <= 160; z += 14) {
+    for (const dx of [-4.2, 4.2]) {
+      const p = new THREE.CylinderGeometry(0.45, 0.52, 18, 6);
+      p.translate(70 + dx, -4.5, z);
+      pilGeos.push(p);
+    }
+  }
+  // Pier railings & warm coastal pier lamps
+  const railGeos = [];
+  for (const dx of [-5.1, 5.1]) {
+    const r = new THREE.BoxGeometry(0.35, 1.1, 165);
+    r.translate(70 + dx, 5.5, 82);
+    railGeos.push(r);
+  }
+  pierGroup.add(new THREE.Mesh(mergeGeometries(railGeos), woodMat));
+  const pierBulbGeos = [];
+  for (let z = 18; z <= 156; z += 23) {
+    const post = new THREE.CylinderGeometry(0.1, 0.12, 3.4, 5);
+    post.translate(65.2, 6.7, z);
+    pilGeos.push(post);
+    const bulb = new THREE.SphereGeometry(0.32, 6, 6);
+    bulb.translate(65.2, 8.5, z);
+    pierBulbGeos.push(bulb);
+  }
+  const pilMesh = new THREE.Mesh(mergeGeometries(pilGeos), woodMat);
+  pilMesh.castShadow = true;
+  pierGroup.add(pilMesh);
+  pierGroup.add(new THREE.Mesh(mergeGeometries(pierBulbGeos), new THREE.MeshBasicMaterial({ color: 0xffd28a })));
+  scene.add(pierGroup);
+}
+
+// 2. Moored Boats (bob calmly, get stranded on wet sand during drawback, swept away by wave)
+const boats = [];
+{
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xf0eee8, roughness: 0.35, metalness: 0.1 });
+  const cabinMat = new THREE.MeshStandardMaterial({ color: 0x1d2b3a, roughness: 0.25, metalness: 0.5 });
+  const boatSpecs = [
+    { x: 108, z: 95,  rot: 0.3,  scale: 1.15 },
+    { x: 142, z: 128, rot: -0.5, scale: 1.35 },
+    { x: 32,  z: 112, rot: 0.8,  scale: 0.95 },
+    { x: -75, z: 102, rot: -0.2, scale: 1.20 },
+    { x: -125,z: 140, rot: 0.45, scale: 1.05 }
+  ];
+  for (const bs of boatSpecs) {
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.5, 11.5), hullMat);
+    hull.position.y = 0.75;
+    hull.castShadow = true;
+    g.add(hull);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 4.5), cabinMat);
+    cab.position.set(0, 2.0, -0.5);
+    g.add(cab);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 11, 5), hullMat);
+    mast.position.set(0, 6.5, 1.0);
+    g.add(mast);
+    g.scale.setScalar(bs.scale);
+    g.position.set(bs.x, 0.2, bs.z);
+    g.rotation.y = bs.rot;
+    scene.add(g);
+    boats.push({ mesh: g, ...bs });
+  }
+}
+
+// 3. Instanced Palm Trees along promenade & Central Avenue
+const palmData = [];
+let palmTrunkInst, palmCrownInst;
+{
+  const rand = mulberry32(515);
+  for (let x = -340; x <= 340; x += 22) {
+    if (Math.abs(x) < 22) continue;
+    palmData.push({ x: x + (rand() - 0.5) * 3, z: -16 + (rand() - 0.5) * 3, h: 9 + rand() * 4.5, phase: rand() * 6.28 });
+  }
+  for (let z = -66; z >= -360; z -= 26) {
+    palmData.push({ x: -24, z, h: 8.5 + rand() * 3.5, phase: rand() * 6.28 });
+    palmData.push({ x:  24, z, h: 8.5 + rand() * 3.5, phase: rand() * 6.28 });
+  }
+
+  const trunkGeo = new THREE.CylinderGeometry(0.24, 0.42, 1, 6);
+  trunkGeo.translate(0, 0.5, 0);
+  const trunkMat = enhanceMaterialWithWaveEffects(new THREE.MeshStandardMaterial({ color: 0x5c4b3b, roughness: 0.92 }));
+  palmTrunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, palmData.length);
+  palmTrunkInst.castShadow = true;
+
+  // Stylized clustered palm fronds
+  const frondGeos = [];
+  for (let f = 0; f < 6; f++) {
+    const ang = (f / 6) * Math.PI * 2;
+    const fg = new THREE.ConeGeometry(0.85, 4.6, 4);
+    fg.rotateZ(Math.PI * 0.42);
+    fg.translate(2.0, -0.35, 0);
+    fg.rotateY(ang);
+    frondGeos.push(fg);
+  }
+  const crownGeo = mergeGeometries(frondGeos);
+  const crownMat = enhanceMaterialWithWaveEffects(new THREE.MeshStandardMaterial({ color: 0x2f4d2d, roughness: 0.85 }));
+  palmCrownInst = new THREE.InstancedMesh(crownGeo, crownMat, palmData.length);
+  palmCrownInst.castShadow = true;
+
+  scene.add(palmTrunkInst);
+  scene.add(palmCrownInst);
+}
+
+// 4. Instanced Streetlights (warm amber glow lining Coastal Blvd & Central Ave)
+{
+  const lamps = [];
+  for (let x = -360; x <= 360; x += 32) {
+    lamps.push({ x, z: -26 });
+    lamps.push({ x, z: -55 });
+  }
+  for (let z = -72; z >= -420; z -= 34) {
+    lamps.push({ x: -21, z });
+    lamps.push({ x:  21, z });
+  }
+  const poleGeo = new THREE.CylinderGeometry(0.14, 0.2, 8.5, 5);
+  poleGeo.translate(0, 4.25, 0);
+  const poleInst = new THREE.InstancedMesh(poleGeo, trimMat, lamps.length);
+
+  const bulbGeo = new THREE.SphereGeometry(0.42, 6, 6);
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd28a });
+  const bulbInst = new THREE.InstancedMesh(bulbGeo, bulbMat, lamps.length);
+
+  const dummy = new THREE.Object3D();
+  lamps.forEach((l, i) => {
+    dummy.position.set(l.x, 4.6, l.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    poleInst.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(l.x, 13.1, l.z);
+    dummy.updateMatrix();
+    bulbInst.setMatrixAt(i, dummy.matrix);
+  });
+  scene.add(poleInst);
+  scene.add(bulbInst);
+}
+
+// 5. Instanced Animated Traffic Cars (coastal boulevard & Central Avenue)
+const carData = [];
+let carBodyInst, carHeadInst, carTailInst;
+{
+  const rand = mulberry32(808);
+  const carColors = [0xd8dde4, 0x2a313c, 0x8e2b2b, 0x314e6b, 0xc49c48, 0x525860];
+  // Coastal Boulevard eastbound & westbound lanes
+  for (let i = 0; i < 24; i++) {
+    const dir = i % 2 === 0 ? 1 : -1;
+    carData.push({
+      road: 'blvd',
+      dir,
+      startPos: -320 + rand() * 640,
+      lane: dir > 0 ? -34 : -46,
+      speed: 14 + rand() * 8,
+      color: new THREE.Color(carColors[i % carColors.length]),
+      seed: rand()
+    });
+  }
+  // Central Avenue north/southbound
+  for (let i = 0; i < 16; i++) {
+    const dir = i % 2 === 0 ? 1 : -1;
+    carData.push({
+      road: 'ave',
+      dir,
+      startPos: -65 - rand() * 340,
+      lane: dir > 0 ? 8 : -8,
+      speed: 13 + rand() * 7,
+      color: new THREE.Color(carColors[(i + 2) % carColors.length]),
+      seed: rand()
+    });
+  }
+
+  const bodyGeo = new THREE.BoxGeometry(2.1, 1.35, 4.6);
+  bodyGeo.translate(0, 0.72, 0);
+  const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.55 });
+  carBodyInst = new THREE.InstancedMesh(bodyGeo, bodyMat, carData.length);
+  carBodyInst.castShadow = true;
+
+  const headGeo = new THREE.BoxGeometry(1.7, 0.28, 0.2);
+  headGeo.translate(0, 0.65, 2.32);
+  carHeadInst = new THREE.InstancedMesh(headGeo, new THREE.MeshBasicMaterial({ color: 0xfff0cc }), carData.length);
+
+  const tailGeo = new THREE.BoxGeometry(1.7, 0.28, 0.2);
+  tailGeo.translate(0, 0.65, -2.32);
+  carTailInst = new THREE.InstancedMesh(tailGeo, new THREE.MeshBasicMaterial({ color: 0xff2a1f }), carData.length);
+
+  carData.forEach((c, i) => carBodyInst.setColorAt(i, c.color));
+  carBodyInst.instanceColor.needsUpdate = true;
+  scene.add(carBodyInst, carHeadInst, carTailInst);
+}
+
+// 6. Subtle Wheeling Seabirds over the Bay (flee inland as wave rises)
+const birdCount = 28;
+const birdSpecs = [];
+let birdInst;
+{
+  const rand = mulberry32(777);
+  const wingGeo = new THREE.PlaneGeometry(2.2, 0.55);
+  wingGeo.rotateX(-Math.PI / 2);
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0x1a151c, side: THREE.DoubleSide });
+  birdInst = new THREE.InstancedMesh(wingGeo, birdMat, birdCount);
+  for (let i = 0; i < birdCount; i++) {
+    birdSpecs.push({
+      cx: -140 + rand() * 340,
+      cy: 34 + rand() * 58,
+      cz: -20 + rand() * 190,
+      rad: 18 + rand() * 38,
+      spd: 0.45 + rand() * 0.55,
+      phase: rand() * 6.28
+    });
+  }
+  scene.add(birdInst);
+}
+
+// ============================================================================
+// REALISTIC 200-METRE TSUNAMI OCEAN & URBAN FLOOD MESH (CUSTOM GLSL)
+// ============================================================================
+function computeWaveKinematics(t) {
+  // Phase 1: 0..5s drawback
+  const drawback = smootherstep(0.6, 5.0, t) * (1.0 - smoothstep(11.4, 12.2, t));
+
+  // Phase 2 & 3: wave crest Z position and height
+  let waveZ, waveH, curlAmt, floodLevel, floodFrontZ, surgeMix;
+
+  if (t < 5.0) {
+    const p0 = smoothstep(3.2, 5.0, t);
+    waveZ = lerp(1320, 960, p0);
+    waveH = lerp(0.0, 26.0, p0 * p0);
+    curlAmt = 0.0;
+    floodFrontZ = 80.0;
+    floodLevel = -12.0;
+    surgeMix = 0.0;
+  } else if (t < 12.0) {
+    const p = (t - 5.0) / 7.0; // 0..1
+    // Accelerates slightly as it shoals into the bay
+    const travel = Math.pow(p, 1.08);
+    waveZ = lerp(960, 14, travel);
+    // Climbs from 26m to towering 204m peak!
+    const grow = smootherstep(0.0, 0.88, p);
+    waveH = lerp(26.0, 204.0, grow);
+    curlAmt = smootherstep(0.28, 0.96, p);
+    floodFrontZ = Math.max(12.0, waveZ - 35.0);
+    floodLevel = -8.0;
+    surgeMix = smoothstep(11.3, 12.0, t);
+  } else {
+    const q = (t - 12.0) / 8.0; // 0..1
+    // Slamming inland through the city avenues up to z = -510m
+    const inland = 1.0 - Math.pow(1.0 - q, 1.48);
+    waveZ = lerp(14, -500, inland);
+    // 204m wall breaks violently upon slamming the seawall & coastal skyline into a roaring 78m -> 42m urban bore
+    waveH = lerp(204.0, 74.0, smootherstep(0.0, 0.14, q)) - 32.0 * smoothstep(0.14, 1.0, q);
+    curlAmt = lerp(1.0, 0.06, smoothstep(0.0, 0.14, q));
+    floodFrontZ = waveZ - 26.0;
+    // Deep turbulent urban floodwater submerging streets (ground is at y=4.5m)
+    floodLevel = lerp(34.0, 23.0, q);
+    surgeMix = 1.0;
+  }
+
+  return { drawback, waveZ, waveH, curlAmt, floodLevel, floodFrontZ, surgeMix };
+}
+
+// Build adaptive non-uniform ocean+flood grid: high vertex density where the wave breaks & city floods!
+const waterUniforms = {
+  uTime: { value: 0 },
+  uSunDir: { value: SUN_DIR.clone() },
+  uDrawback: { value: 0 },
+  uWaveZ: { value: 1320 },
+  uWaveH: { value: 0 },
+  uCurlAmt: { value: 0 },
+  uFloodFrontZ: { value: 80 },
+  uFloodLevel: { value: -12 },
+  uSurgeMix: { value: 0 },
+  uFogColor: { value: FOG_COLOR.clone() },
+  uFogDensity: { value: scene.fog.density }
+};
+
+{
+  const nx = 210;
+  const nz = 250;
+  const vertCount = (nx + 1) * (nz + 1);
+  const positions = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const indices = new Uint32Array(nx * nz * 6);
+
+  // Non-linear X spacing: dense across city (-460..+460), stretching to +-2600 horizon
+  const xCoords = new Float32Array(nx + 1);
+  for (let ix = 0; ix <= nx; ix++) {
+    const s = (ix / nx) * 2.0 - 1.0; // -1..1
+    const sign = Math.sign(s);
+    const a = Math.abs(s);
+    xCoords[ix] = sign * (a * 620.0 + Math.pow(a, 3.2) * 2100.0);
+  }
+
+  // Non-linear Z spacing: covers city flood (-580..0), dense surf/wave zone (0..950), horizon (+950..+2900)
+  const zCoords = new Float32Array(nz + 1);
+  for (let iz = 0; iz <= nz; iz++) {
+    const u = iz / nz; // 0..1
+    if (u < 0.34) {
+      // City flood streets: -580 .. 0
+      zCoords[iz] = lerp(-580, 0, u / 0.34);
+    } else if (u < 0.84) {
+      // Wave approach & breaking zone: 0 .. 1100
+      const f = (u - 0.34) / 0.50;
+      zCoords[iz] = f * 750 + f * f * 350;
+    } else {
+      // Distant ocean horizon: 1100 .. 3100
+      const f = (u - 0.84) / 0.16;
+      zCoords[iz] = 1100 + f * 600 + f * f * 1400;
+    }
+  }
+
+  let ptr = 0, uPtr = 0;
+  for (let iz = 0; iz <= nz; iz++) {
+    for (let ix = 0; ix <= nx; ix++) {
+      positions[ptr++] = xCoords[ix];
+      positions[ptr++] = 0;
+      positions[ptr++] = zCoords[iz];
+      uvs[uPtr++] = ix / nx;
+      uvs[uPtr++] = iz / nz;
+    }
+  }
+
+  let idx = 0;
+  for (let iz = 0; iz < nz; iz++) {
+    for (let ix = 0; ix < nx; ix++) {
+      const a = iz * (nx + 1) + ix;
+      const b = a + 1;
+      const c = a + (nx + 1);
+      const d = c + 1;
+      indices[idx++] = a; indices[idx++] = c; indices[idx++] = b;
+      indices[idx++] = b; indices[idx++] = c; indices[idx++] = d;
+    }
+  }
+
+  const waterGeo = new THREE.BufferGeometry();
+  waterGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  waterGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  waterGeo.setIndex(new THREE.BufferAttribute(indices, 1));
+
+  const waterMat = new THREE.ShaderMaterial({
+    uniforms: waterUniforms,
+    transparent: false,
+    side: THREE.FrontSide,
+    vertexShader: /* glsl */`
+      uniform float uTime;
+      uniform float uDrawback;
+      uniform float uWaveZ;
+      uniform float uWaveH;
+      uniform float uCurlAmt;
+      uniform float uFloodFrontZ;
+      uniform float uFloodLevel;
+      uniform float uSurgeMix;
+
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      varying float vFoam;
+      varying float vCrest;
+      varying float vFlood;
+
+      // Evaluate ocean surface displacement at base (x, z)
+      vec4 evalOcean(float x, float z, out float outFoam, out float outCrest, out float outFlood) {
+        // Gentle Gerstner-like ambient ocean swells
+        float w1 = sin(z * 0.038 + x * 0.011 + uTime * 1.45) * 0.65;
+        float w2 = sin(z * 0.072 - x * 0.029 + uTime * 2.15) * 0.34;
+        float w3 = cos(x * 0.055 + z * 0.044 - uTime * 1.75) * 0.22;
+        float chop = (w1 + w2 + w3) * smoothstep(-20.0, 60.0, z);
+
+        // Phase 1: Coastal drawback (sucks near-shore water below sloping beach)
+        float drawbackDrop = -10.8 * uDrawback * exp(-max(0.0, z) / 230.0);
+
+        // Curved, organic bay wave front
+        float waveZLocal = uWaveZ
+          + 26.0 * sin(x * 0.0042 + 0.3)
+          + 11.0 * cos(x * 0.0115 - 0.7)
+          + 0.000085 * x * x;
+
+        float xHeightMod = 1.0
+          + 0.065 * sin(x * 0.0085 + 0.4)
+          + 0.038 * sin(x * 0.021 - 1.1)
+          - 0.16 * smoothstep(320.0, 1150.0, abs(x));
+
+        float d = z - waveZLocal; // < 0 ahead of crest (city side), > 0 behind crest (sea side)
+        float steepness = clamp(uWaveH / 200.0, 0.0, 1.0);
+
+        // Asymmetric tsunami profile: ultra-steep front face, massive uplifted ocean behind
+        float wFront = mix(150.0, 56.0, steepness) * mix(1.0, 1.65, uSurgeMix);
+        float wBack  = mix(320.0, 520.0, steepness);
+        float prof = d < 0.0
+          ? exp(-pow(abs(d) / wFront, 2.25))
+          : exp(-pow(d / wBack, 1.48));
+
+        // Pre-wave suction trough just ahead of the rising wall
+        float trough = -14.0 * steepness * (1.0 - uSurgeMix) * exp(-pow((d + wFront * 1.45) / 85.0, 2.0));
+
+        float peakH = uWaveH * xHeightMod;
+        float tsunamiY = prof * peakH + trough;
+
+        // Vertical water striations & turbulent ribs pulled up the steep 200m wall
+        float frontFaceMask = smoothstep(30.0, -5.0, d) * smoothstep(-wFront * 1.4, -10.0, d) * prof;
+        float ribs = (sin(x * 0.095 + z * 0.04 + uTime * 2.2) * 0.55 + sin(x * 0.21 - uTime * 3.1) * 0.45);
+        tsunamiY += ribs * 3.6 * frontFaceMask * steepness;
+
+        // Overhanging curling barrel displacement (-Z forward shift near upper crest!)
+        float curlZone = pow(smoothstep(0.32, 0.98, prof), 1.55);
+        float dzCurl = -uCurlAmt * peakH * 0.245 * curlZone * (0.88 + 0.12 * sin(x * 0.028 + uTime * 1.3));
+        // Slight downward lip tuck at the leading breaking tip
+        float lipTuck = -uCurlAmt * peakH * 0.055 * smoothstep(0.76, 1.0, prof) * smoothstep(14.0, -16.0, d);
+        tsunamiY += lipTuck;
+
+        // Phase 3: Urban floodwater table rushing inland behind the collapsing bore
+        float floodMask = uSurgeMix * smoothstep(uFloodFrontZ - 42.0, uFloodFrontZ + 38.0, z) * smoothstep(260.0, -25.0, z);
+        // Channeling faster/deeper along avenues & churning violently
+        float aveBoost = 3.2 * exp(-pow(x / 34.0, 2.0));
+        float floodChop = (
+          sin(x * 0.085 + z * 0.095 + uTime * 5.2) * 1.9 +
+          cos(x * 0.14 - z * 0.12 + uTime * 6.8) * 1.2 +
+          sin(z * 0.055 + uTime * 3.6) * 2.1
+        );
+        float floodY = (uFloodLevel + aveBoost + floodChop) * floodMask;
+
+        // Keep city interior strictly dry (y below city street level 4.5m) prior to flood arrival!
+        float dryCityMask = smoothstep(8.0, -14.0, z);
+        float dryClamp = dryCityMask * (1.0 - smoothstep(uFloodFrontZ - 38.0, uFloodFrontZ + 18.0, z) * uSurgeMix);
+        float baseY = mix(chop + drawbackDrop, -2.5, dryClamp);
+
+        float finalY = max(baseY, -2.5) + tsunamiY * (1.0 - dryClamp * 0.92);
+        // Blend cleanly with urban flood surge behind bore
+        finalY = max(finalY, floodY);
+        if (dryClamp > 0.92) finalY = -1.8;
+
+        // Compute foam & crest attributes for fragment shader
+        float crestFoam = smoothstep(0.72, 0.99, prof) * smoothstep(40.0, 155.0, peakH);
+        float faceStreak = frontFaceMask * smoothstep(0.18, 0.92, 0.5 + 0.5 * ribs) * steepness * 0.52;
+        float boreFoam = uSurgeMix * smoothstep(uFloodFrontZ - 28.0, uFloodFrontZ + 12.0, z) * smoothstep(uFloodFrontZ + 125.0, uFloodFrontZ + 6.0, z);
+        float streetFoam = floodMask * (0.28 + 0.34 * smoothstep(-0.1, 0.85, floodChop * 0.32));
+
+        outCrest = clamp(prof * steepness, 0.0, 1.0);
+        outFlood = clamp(floodMask + boreFoam, 0.0, 1.0);
+        outFoam  = clamp(crestFoam * 1.1 + faceStreak + boreFoam * 0.95 + streetFoam, 0.0, 1.0);
+
+        return vec4(x, finalY, z + dzCurl, 1.0);
+      }
+
+      void main() {
+        float f0, c0, fl0;
+        vec4 p0 = evalOcean(position.x, position.z, f0, c0, fl0);
+
+        // Finite-difference surface normal for crisp sunset reflections on the 200m curved wall
+        float epsX = 3.2;
+        float epsZ = 3.2;
+        float ft, ct, flt;
+        vec3 px = evalOcean(position.x + epsX, position.z, ft, ct, flt).xyz;
+        vec3 pz = evalOcean(position.x, position.z + epsZ, ft, ct, flt).xyz;
+        vec3 tX = normalize(px - p0.xyz);
+        vec3 tZ = normalize(pz - p0.xyz);
+        vec3 n = normalize(cross(tZ, tX));
+        if (n.y < -0.55) n = normalize(vec3(n.x, abs(n.y), n.z));
+
+        vec4 wp = modelMatrix * p0;
+        vWorldPos = wp.xyz;
+        vNormal = normalize(mat3(modelMatrix) * n);
+        vFoam = f0;
+        vCrest = c0;
+        vFlood = fl0;
+
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform float uDrawback;
+      uniform float uWaveH;
+      uniform float uSurgeMix;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      varying float vFoam;
+      varying float vCrest;
+      varying float vFlood;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 m = mat2(0.8, 0.6, -0.6, 0.8);
+        for (int i = 0; i < 3; i++) {
+          v += a * noise(p);
+          p = m * p * 2.15;
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      // Procedural sunset sky reflection lookup matching the sky dome
+      vec3 sampleSunsetSky(vec3 r, vec3 sunDir) {
+        float elev = max(r.y, 0.0);
+        vec3 zenith = vec3(0.08, 0.12, 0.26);
+        vec3 mid = vec3(0.40, 0.23, 0.34);
+        vec3 horiz = vec3(1.05, 0.56, 0.27);
+        vec3 c = mix(horiz, mid, smoothstep(0.0, 0.22, elev));
+        c = mix(c, zenith, smoothstep(0.18, 0.72, elev));
+        float sd = max(dot(r, sunDir), 0.0);
+        c += vec3(1.2, 0.62, 0.24) * pow(sd, 7.0) * 0.65;
+        c += vec3(1.8, 1.15, 0.55) * pow(sd, 48.0) * 0.9;
+        return c;
+      }
+
+      void main() {
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(uSunDir);
+
+        // Blend horizontal (XZ) & steep-wall (XY) coordinates so the 200m vertical wall has zero stretching!
+        float wallSlope = clamp(1.0 - abs(vNormal.y), 0.0, 1.0);
+        vec2 flatUV1 = vWorldPos.xz * 0.044 + vec2(uTime * 0.22, uTime * 0.58);
+        vec2 flatUV2 = vWorldPos.xz * 0.125 + vec2(-uTime * 0.36, uTime * 0.92);
+        vec2 wallUV1 = vec2(vWorldPos.x * 0.036, vWorldPos.y * 0.048) + vec2(uTime * 0.18, -uTime * 1.15);
+        vec2 wallUV2 = vec2(vWorldPos.x * 0.095, vWorldPos.y * 0.115) + vec2(-uTime * 0.25, -uTime * 2.10);
+
+        float nA = mix(fbm(flatUV1), fbm(wallUV1), wallSlope);
+        float nB = mix(fbm(flatUV2), fbm(wallUV2), wallSlope);
+        float nC = mix(
+          noise(vWorldPos.xz * 0.32 + vec2(0.0, uTime * 1.9)),
+          noise(vec2(vWorldPos.x * 0.22, vWorldPos.y * 0.18 - uTime * 2.8)),
+          wallSlope
+        );
+
+        // Fine turbulent water-curtain striations pulled rapidly up the towering 200m wall
+        float wallStreak = fbm(vec2(vWorldPos.x * 0.075, vWorldPos.y * 0.038 - uTime * 1.45));
+
+        float detailAmp = mix(0.24, 0.54, clamp(vCrest + vFlood + wallSlope * 0.6, 0.0, 1.0));
+        vec3 N = normalize(vNormal + vec3(
+          (nA - 0.5) * detailAmp + (nB - 0.5) * detailAmp * 0.7 + (wallStreak - 0.5) * wallSlope * 0.42,
+          (nB - 0.5) * wallSlope * 0.45,
+          (nB - 0.5) * detailAmp + (nC - 0.5) * detailAmp * 0.5
+        ));
+
+        // Physical Schlick Fresnel
+        float NoV = max(dot(N, V), 0.001);
+        float fresnel = 0.028 + 0.972 * pow(1.0 - NoV, 4.6);
+
+        // Deep abyssal ocean color vs sunlit teal wall vs churning coastal floodwater
+        vec3 deepOcean  = vec3(0.012, 0.052, 0.088);
+        vec3 wallTeal   = vec3(0.018, 0.105, 0.138);
+        vec3 floodMurk  = vec3(0.026, 0.078, 0.098);
+        vec3 waterBody  = mix(deepOcean, wallTeal, smoothstep(0.15, 0.85, vCrest));
+        waterBody = mix(waterBody, floodMurk, vFlood * 0.68);
+
+        // Dramatic Subsurface Scattering (SSS) glowing emerald-turquoise-gold through the thin backlit 200m crest!
+        float backLight = pow(clamp(dot(V, -L + N * 0.35), 0.0, 1.0), 2.8);
+        float crestTrans = smoothstep(0.36, 0.96, vCrest) * smoothstep(30.0, 188.0, vWorldPos.y);
+        float sssVariation = 0.65 + 0.55 * nA;
+        vec3 sssCol = mix(vec3(0.04, 0.44, 0.42), vec3(0.38, 0.78, 0.56), smoothstep(0.55, 0.96, vCrest));
+        waterBody += sssCol * (0.30 + 1.25 * backLight) * crestTrans * sssVariation * 0.95;
+        waterBody += vec3(0.05, 0.24, 0.24) * max(dot(N, L), 0.0) * vCrest * 0.38;
+
+        // Sky reflection + sunset sun specular glitter path
+        vec3 R = reflect(-V, N);
+        vec3 skyRefl = sampleSunsetSky(R, L);
+
+        vec3 H = normalize(L + V);
+        float NoH = max(dot(N, H), 0.0);
+        float specTight = pow(NoH, 260.0) * 4.0;
+        float specBroad = pow(NoH, 34.0) * 0.58;
+        vec3 sunSpec = vec3(1.55, 0.94, 0.46) * (specTight + specBroad) * smoothstep(-0.08, 0.25, dot(N, L) + 0.25);
+
+        vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.90, 0.05, 0.94)) + sunSpec;
+
+        // Crisp multi-scale lacy foam (using triplanar wall/flat blend so 200m wall foam looks organic & boiling!)
+        float foamFlat = fbm(vWorldPos.xz * 0.072 + vec2(0.0, uTime * 1.25)) * 0.62
+                       + noise(vWorldPos.xz * 0.24 - vec2(uTime * 0.7, uTime * 1.7)) * 0.38;
+        float foamWall = fbm(vec2(vWorldPos.x * 0.058, vWorldPos.y * 0.068 - uTime * 1.65)) * 0.62
+                       + noise(vec2(vWorldPos.x * 0.18, vWorldPos.y * 0.16 - uTime * 2.9)) * 0.38;
+        float foamTex = mix(foamFlat, foamWall, wallSlope);
+
+        // Receding shoreline surf foam tracking the actual drawback waterline!
+        float recedingShoreZ = 34.0 + uDrawback * 195.0;
+        float shoreLine = smoothstep(20.0, 2.0, abs(vWorldPos.z - recedingShoreZ)) * (1.0 - uSurgeMix) * smoothstep(0.38, 0.68, foamFlat);
+        // Whitewater foam rings & streaks churning around flooded city avenues & skyscraper edges
+        float cityGridFoam = vFlood * smoothstep(14.0, 34.0, abs(vWorldPos.x)) * smoothstep(0.42, 0.74, foamFlat) * 0.58;
+        float wallLace = wallSlope * (vCrest + uSurgeMix * 0.5) * smoothstep(0.36, 0.74, foamWall) * 0.72;
+        float foamMask = smoothstep(0.40, 0.78, vFoam * 1.05 + (foamTex - 0.48) * 0.86 + shoreLine * 0.75 + cityGridFoam + wallLace);
+
+        // Foam lit warm sunset peach-gold on sun-facing ridges, cool slate-blue in deep shadow
+        float foamLit = clamp(dot(N, L) * 0.55 + 0.50 + crestTrans * 0.42 + uSurgeMix * 0.14, 0.0, 1.0);
+        vec3 foamShadow = vec3(0.32, 0.39, 0.48);
+        vec3 foamSunlit = vec3(1.12, 0.90, 0.74);
+        vec3 foamCol = mix(foamShadow, foamSunlit, foamLit);
+        col = mix(col, foamCol, clamp(foamMask * 0.90, 0.0, 0.94));
+
+        // Exponential sunset atmospheric haze
+        float dist = length(cameraPosition - vWorldPos);
+        float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 1.55));
+        vec3 fogTint = mix(uFogColor, vec3(0.95, 0.56, 0.34), pow(max(dot(-V, L), 0.0), 4.0) * 0.55);
+        col = mix(col, fogTint, clamp(fogFactor, 0.0, 0.94));
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+
+  const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+  waterMesh.frustumCulled = false;
+  scene.add(waterMesh);
+}
+
+// ============================================================================
+// VOLUMETRIC SPRAY, FOAM MIST, IMPACT PLUMES & COLLAPSE DUST (GPU POINTS)
+// ============================================================================
+const puffTex = createSoftPuffTexture();
+
+function createParticleCloud(count, sizeScale, blendingMode) {
+  const geo = new THREE.BufferGeometry();
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const sizes = new Float32Array(count);
+  const alphas = new Float32Array(count);
+  const rots = new Float32Array(count);
+  for (let i = 0; i < count; i++) rots[i] = (i * 2.39996) % (Math.PI * 2);
+
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+  geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+  geo.setAttribute('aRot', new THREE.BufferAttribute(rots, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: blendingMode,
+    uniforms: {
+      uTex: { value: puffTex },
+      uScale: { value: sizeScale * (window.innerHeight / 1080) },
+      uFogColor: { value: FOG_COLOR.clone() },
+      uFogDensity: { value: scene.fog.density }
+    },
+    vertexShader: /* glsl */`
+      attribute vec3 aColor;
+      attribute float aSize;
+      attribute float aAlpha;
+      attribute float aRot;
+      uniform float uScale;
+      varying vec3 vColor;
+      varying float vAlpha;
+      varying float vDist;
+      varying float vRot;
+      void main() {
+        vColor = aColor;
+        vRot = aRot;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vDist = -mvPos.z;
+        // Fade particles smoothly before they hit the camera lens (prevents grey screen & boosts FPS!)
+        float nearFade = smoothstep(26.0, 82.0, vDist);
+        vAlpha = aAlpha * nearFade;
+        gl_PointSize = clamp(aSize * uScale * (340.0 / max(-mvPos.z, 24.0)), 0.0, 210.0) * step(0.004, vAlpha);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uTex;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      varying vec3 vColor;
+      varying float vAlpha;
+      varying float vDist;
+      varying float vRot;
+      void main() {
+        if (vAlpha <= 0.005) discard;
+        vec2 centered = gl_PointCoord - 0.5;
+        float ca = cos(vRot), sa = sin(vRot);
+        vec2 rotUV = vec2(centered.x * ca - centered.y * sa, centered.x * sa + centered.y * ca) + 0.5;
+        if (rotUV.x < 0.0 || rotUV.x > 1.0 || rotUV.y < 0.0 || rotUV.y > 1.0) discard;
+        vec4 tex = texture2D(uTex, rotUV);
+        float a = tex.a * vAlpha;
+        if (a <= 0.005) discard;
+        float fogF = 1.0 - exp(-pow(vDist * uFogDensity, 1.45));
+        vec3 c = mix(vColor, uFogColor, clamp(fogF * 0.72, 0.0, 0.85));
+        gl_FragColor = vec4(c, a);
+      }
+    `
+  });
+
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  scene.add(pts);
+  return { pts, geo, mat, positions, colors, sizes, alphas, count };
+}
+
+// 1. Wave Crest Spindrift + Impact Geysers + Street Surge Spray (2400 volumetric puffs)
+const SPRAY_COUNT = 2400;
+const sprayCloud = createParticleCloud(SPRAY_COUNT, 1.0, THREE.NormalBlending);
+const spraySeeds = [];
+{
+  const rand = mulberry32(4242);
+  for (let i = 0; i < SPRAY_COUNT; i++) {
+    // 0: crest spindrift (1000), 1: massive coastal impact plumes (750), 2: flooded street mist (650)
+    const kind = i < 1000 ? 0 : (i < 1750 ? 1 : 2);
+    spraySeeds.push({
+      kind,
+      x: (rand() - 0.5) * (kind === 0 ? 960 : kind === 1 ? 520 : 420),
+      r1: rand(),
+      r2: rand(),
+      r3: rand(),
+      r4: rand()
+    });
+  }
+}
+
+// 2. Concrete Collapse Dust & Smoke Plumes (1100 billowing warm-grey clouds around the 8 collapsing towers)
+const DUST_COUNT = 1100;
+const dustCloud = createParticleCloud(DUST_COUNT, 1.0, THREE.NormalBlending);
+const dustSeeds = [];
+{
+  const rand = mulberry32(6161);
+  for (let i = 0; i < DUST_COUNT; i++) {
+    const bIdx = i % collapsibleBuildings.length;
+    dustSeeds.push({
+      bIdx,
+      ang: rand() * Math.PI * 2,
+      rad: 0.2 + rand() * 0.9,
+      hFrac: rand(),
+      delay: rand() * 1.4,
+      speed: 14 + rand() * 28,
+      upSpeed: 6 + rand() * 22,
+      size: 26 + rand() * 52,
+      tint: rand()
+    });
+  }
+}
+
+// 3. Instanced Structural Debris & Shattered Glass Shards (950 pieces flying from collapsing buildings)
+const DEBRIS_COUNT = 950;
+const debrisSeeds = [];
+let debrisInst;
+{
+  const rand = mulberry32(9090);
+  const dGeo = new THREE.BoxGeometry(1, 1, 1);
+  const dMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.35 });
+  debrisInst = new THREE.InstancedMesh(dGeo, dMat, DEBRIS_COUNT);
+  debrisInst.frustumCulled = false;
+
+  const colA = new THREE.Color(0x525055); // Concrete chunk
+  const colB = new THREE.Color(0x2d3a48); // Steel beam
+  const colC = new THREE.Color(0xc9dced); // Reflective shattered glass
+
+  for (let i = 0; i < DEBRIS_COUNT; i++) {
+    const bIdx = i % collapsibleBuildings.length;
+    const isGlass = rand() < 0.34;
+    const isBeam = !isGlass && rand() < 0.3;
+    debrisInst.setColorAt(i, isGlass ? colC : (isBeam ? colB : colA));
+    debrisSeeds.push({
+      bIdx,
+      delay: rand() * 2.1,
+      hFrac: 0.14 + rand() * 0.62,
+      ox: (rand() - 0.5) * 24,
+      oz: (rand() - 0.5) * 24,
+      vx: (rand() - 0.5) * 26,
+      vy: 3 + rand() * 14,
+      vz: -10 - rand() * 34,
+      rx: (rand() - 0.5) * 7,
+      ry: (rand() - 0.5) * 7,
+      rz: (rand() - 0.5) * 7,
+      sx: isGlass ? (0.85 + rand() * 1.15) : (isBeam ? (0.45 + rand() * 0.35) : (0.75 + rand() * 1.45)),
+      sy: isGlass ? 0.14 : (isBeam ? (2.6 + rand() * 3.4) : (0.65 + rand() * 1.25)),
+      sz: isGlass ? (0.75 + rand() * 1.05) : (isBeam ? (0.45 + rand() * 0.35) : (0.75 + rand() * 1.35))
+    });
+  }
+  debrisInst.instanceColor.needsUpdate = true;
+  scene.add(debrisInst);
+}
+
+// ============================================================================
+// CINEMATIC 20-SECOND AUTOMATIC CAMERA CHOREOGRAPHY
+// ============================================================================
+// Keyframes along open bay -> beachfront -> Central Grand Avenue canyon -> high helicopter pullback
+const camKeyframes = [
+  { t:  0.0, pos: [ 168,  52,  102], look: [ -18,  26,  -85], fov: 48, roll:  0.015 },
+  { t:  2.6, pos: [ 132,  36,  118], look: [  18,  10,   68], fov: 50, roll:  0.010 },
+  { t:  5.0, pos: [  78,  32,   58], look: [   0,  34,  420], fov: 52, roll: -0.012 },
+  { t:  7.6, pos: [  14,  46,  -48], look: [  -4,  88,  280], fov: 54, roll: -0.016 },
+  { t: 10.3, pos: [  -5,  72, -158], look: [   0, 118,  110], fov: 56, roll:  0.008 },
+  { t: 12.1, pos: [  -8, 108, -238], look: [   0,  94,  -28], fov: 56, roll: -0.014 },
+  { t: 14.8, pos: [  -2, 128, -318], look: [   4,  52, -118], fov: 53, roll:  0.014 },
+  { t: 17.5, pos: [  24, 168, -382], look: [   6,  42, -135], fov: 50, roll:  0.010 },
+  { t: 20.0, pos: [ 118, 198, -422], look: [   0,  36, -125], fov: 48, roll:  0.000 }
+];
+
+// Catmull-Rom interpolation across irregular timestamps (smooth C1 motion, zero pops)
+function sampleCamera(t) {
+  let i = 0;
+  while (i < camKeyframes.length - 2 && t >= camKeyframes[i + 1].t) i++;
+  const k0 = camKeyframes[Math.max(0, i - 1)];
+  const k1 = camKeyframes[i];
+  const k2 = camKeyframes[Math.min(camKeyframes.length - 1, i + 1)];
+  const k3 = camKeyframes[Math.min(camKeyframes.length - 1, i + 2)];
+
+  const u = clamp((t - k1.t) / Math.max(0.0001, k2.t - k1.t), 0, 1);
+  const u2 = u * u, u3 = u2 * u;
+
+  const catmull = (p0, p1, p2, p3) =>
+    0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
+
+  const pos = new THREE.Vector3(
+    catmull(k0.pos[0], k1.pos[0], k2.pos[0], k3.pos[0]),
+    catmull(k0.pos[1], k1.pos[1], k2.pos[1], k3.pos[1]),
+    catmull(k0.pos[2], k1.pos[2], k2.pos[2], k3.pos[2])
+  );
+  const look = new THREE.Vector3(
+    catmull(k0.look[0], k1.look[0], k2.look[0], k3.look[0]),
+    catmull(k0.look[1], k1.look[1], k2.look[1], k3.look[1]),
+    catmull(k0.look[2], k1.look[2], k2.look[2], k3.look[2])
+  );
+  const fov = catmull(k0.fov, k1.fov, k2.fov, k3.fov);
+  const roll = catmull(k0.roll, k1.roll, k2.roll, k3.roll);
+
+  // Visceral multi-frequency camera shake on wave impact & building collapses
+  let shake = 0.0;
+  shake += 0.35 * smoothstep(8.5, 11.9, t) * (1.0 - smoothstep(12.2, 13.5, t)); // deep rumble before impact
+  shake += 2.65 * Math.exp(-Math.pow((t - 12.25) / 1.15, 2.0)); // massive 200m wave impact jolt!
+  shake += 1.15 * Math.exp(-Math.pow((t - 13.65) / 1.1, 2.0));  // avenue towers shearing
+  shake += 0.78 * Math.exp(-Math.pow((t - 15.35) / 1.2, 2.0));  // midtown collapse shockwave
+  shake += 0.28 * smoothstep(12.0, 14.0, t) * (1.0 - smoothstep(18.0, 20.0, t)); // continuous roaring flood rumble
+
+  if (shake > 0.001) {
+    pos.x += (Math.sin(t * 27.3) * 0.6 + Math.sin(t * 49.1) * 0.4) * shake;
+    pos.y += (Math.cos(t * 31.7) * 0.6 + Math.sin(t * 53.9) * 0.4) * shake * 0.85;
+    look.x += Math.sin(t * 23.1) * shake * 0.9;
+    look.y += Math.cos(t * 29.4) * shake * 0.75;
+  }
+
+  return { pos, look, fov, roll };
+}
+
+// ============================================================================
+// PER-FRAME SIMULATION UPDATE (100% DETERMINISTIC FROM simTime in [0, 20))
+// ============================================================================
+const dummy = new THREE.Object3D();
+const tempUp = new THREE.Vector3();
+
+function updateSimulation(t) {
+  const wk = computeWaveKinematics(t);
+
+  // Sync ocean & shared city-shadow uniforms
+  skyMat.uniforms.uTime.value = t;
+  waterUniforms.uTime.value = t;
+  waterUniforms.uDrawback.value = wk.drawback;
+  waterUniforms.uWaveZ.value = wk.waveZ;
+  waterUniforms.uWaveH.value = wk.waveH;
+  waterUniforms.uCurlAmt.value = wk.curlAmt;
+  waterUniforms.uFloodFrontZ.value = wk.floodFrontZ;
+  waterUniforms.uFloodLevel.value = wk.floodLevel;
+  waterUniforms.uSurgeMix.value = wk.surgeMix;
+
+  sharedWaveUniforms.uTime.value = t;
+  sharedWaveUniforms.uWaveZ.value = wk.waveZ;
+  sharedWaveUniforms.uWaveH.value = wk.waveH;
+  sharedWaveUniforms.uFloodFrontZ.value = wk.floodFrontZ;
+  sharedWaveUniforms.uFloodLevel.value = wk.floodLevel;
+  sharedWaveUniforms.uDrawback.value = wk.drawback;
+
+  // Dynamic sunset atmosphere: dramatic darkening as the 200m wall eclipses the low sun, then dusty golden-orange storm
+  const eclipse = smoothstep(7.5, 11.8, t) * (1.0 - smoothstep(12.2, 16.5, t));
+  sunLight.intensity = lerp(3.65, 2.55, eclipse);
+  scene.fog.density = lerp(0.00054, 0.00086, smoothstep(11.6, 15.5, t));
+  FOG_COLOR.setRGB(
+    lerp(0.79, 0.72, smoothstep(11.5, 16.0, t)),
+    lerp(0.48, 0.45, smoothstep(11.5, 16.0, t)),
+    lerp(0.38, 0.42, smoothstep(11.5, 16.0, t))
+  );
+  scene.fog.color.copy(FOG_COLOR);
+  waterUniforms.uFogColor.value.copy(FOG_COLOR);
+  waterUniforms.uFogDensity.value = scene.fog.density;
+  sprayCloud.mat.uniforms.uFogColor.value.copy(FOG_COLOR);
+  sprayCloud.mat.uniforms.uFogDensity.value = scene.fog.density;
+  dustCloud.mat.uniforms.uFogColor.value.copy(FOG_COLOR);
+  dustCloud.mat.uniforms.uFogDensity.value = scene.fog.density;
+
+  // 1. Update Pier (shatters & collapses when 200m wave hits z ≈ 80 at t ≈ 11.4s)
+  const pierHit = smoothstep(11.2, 12.1, t);
+  pierGroup.position.set(0, -pierHit * 18, -pierHit * 45);
+  pierGroup.rotation.set(-pierHit * 0.35, 0, pierHit * 0.28);
+  pierGroup.visible = t < 12.6;
+
+  // 2. Update Boats (bob -> stranded tilt on exposed wet sand -> hurled skyward by wave)
+  for (let i = 0; i < boats.length; i++) {
+    const b = boats[i];
+    const sandY = beachHeightAt(b.z);
+    const localSeaY = -10.8 * wk.drawback * Math.exp(-Math.max(0, b.z) / 230.0) + Math.sin(t * 2.1 + i) * 0.35;
+    if (wk.waveZ > b.z + 45) {
+      const stranded = localSeaY < sandY + 0.2;
+      const y = Math.max(sandY + 0.15, localSeaY);
+      b.mesh.position.set(b.x, y, b.z);
+      b.mesh.rotation.set(
+        stranded ? 0.12 : Math.sin(t * 1.9 + i) * 0.06,
+        b.rot,
+        stranded ? 0.42 : Math.cos(t * 1.6 + i) * 0.08
+      );
+      b.mesh.visible = true;
+    } else {
+      const dt = clamp((b.z + 45 - wk.waveZ) / 140, 0, 1);
+      b.mesh.position.set(
+        b.x + Math.sin(i * 2.1) * dt * 35,
+        sandY + dt * 95,
+        b.z - dt * 130
+      );
+      b.mesh.rotation.set(dt * 4.5, b.rot + dt * 3.0, dt * 5.2);
+      b.mesh.visible = dt < 0.92;
+    }
+  }
+
+  // 3. Update Palm Trees (gentle coastal breeze -> blast wind -> submerged & bent by flood)
+  for (let i = 0; i < palmData.length; i++) {
+    const p = palmData[i];
+    const blast = smoothstep(9.5, 11.9, t);
+    const hit = smoothstep(wk.floodFrontZ - 12, wk.floodFrontZ + 18, p.z) * wk.surgeMix;
+    const sway = Math.sin(t * (1.8 + blast * 3.5) + p.phase) * (0.04 + blast * 0.16);
+    const bendX = -0.05 - blast * 0.28 - hit * 1.15;
+
+    dummy.position.set(p.x, 4.5 - hit * 2.0, p.z - hit * 4.0);
+    dummy.rotation.set(bendX + sway, p.phase, sway * 0.5);
+    dummy.scale.set(1, p.h, 1);
+    dummy.updateMatrix();
+    palmTrunkInst.setMatrixAt(i, dummy.matrix);
+
+    // Crown at top of bent trunk
+    const tipY = 4.5 - hit * 2.0 + Math.cos(bendX) * p.h;
+    const tipZ = p.z - hit * 4.0 + Math.sin(bendX) * p.h;
+    dummy.position.set(p.x, tipY, tipZ);
+    dummy.rotation.set(bendX * 1.15 + sway, p.phase + t * 0.2, sway);
+    dummy.scale.setScalar(1.0 - hit * 0.35);
+    dummy.updateMatrix();
+    palmCrownInst.setMatrixAt(i, dummy.matrix);
+  }
+  palmTrunkInst.instanceMatrix.needsUpdate = true;
+  palmCrownInst.instanceMatrix.needsUpdate = true;
+
+  // 4. Update Traffic Cars (cruise calmly 0-9s, brake 9-11.8s, swept tumbling in flood 12-20s)
+  for (let i = 0; i < carData.length; i++) {
+    const c = carData[i];
+    // Travel distance slows smoothly as panic hits around t = 9..11.5s
+    const effTime = t < 9.0 ? t : (9.0 + (Math.min(t, 12.0) - 9.0) * 0.35);
+    let x, z, rotY;
+    if (c.road === 'blvd') {
+      x = ((c.startPos + c.dir * c.speed * effTime + 360) % 720) - 360;
+      z = c.lane;
+      rotY = c.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    } else {
+      x = c.lane;
+      z = -65 - (((-c.startPos - 65) + c.dir * c.speed * effTime + 380) % 380);
+      rotY = c.dir > 0 ? 0 : Math.PI;
+    }
+
+    const swept = smoothstep(wk.floodFrontZ - 14, wk.floodFrontZ + 22, z) * wk.surgeMix;
+    const y = 4.6 + swept * (wk.floodLevel * 0.55 + Math.sin(t * 4.2 + i) * 3.5);
+    const zSwept = z - swept * (25 + c.seed * 65);
+    const xSwept = x + swept * (c.seed - 0.5) * 36;
+
+    dummy.position.set(xSwept, y, zSwept);
+    dummy.rotation.set(swept * (2.5 + c.seed * 3.0), rotY + swept * 4.0, swept * (1.8 + c.seed * 2.5));
+    dummy.scale.setScalar(1.0);
+    dummy.updateMatrix();
+    carBodyInst.setMatrixAt(i, dummy.matrix);
+    carHeadInst.setMatrixAt(i, dummy.matrix);
+    carTailInst.setMatrixAt(i, dummy.matrix);
+  }
+  carBodyInst.instanceMatrix.needsUpdate = true;
+  carHeadInst.instanceMatrix.needsUpdate = true;
+  carTailInst.instanceMatrix.needsUpdate = true;
+
+  // 5. Update Seabirds
+  for (let i = 0; i < birdCount; i++) {
+    const b = birdSpecs[i];
+    const flee = smoothstep(5.5, 11.5, t);
+    const ang = t * b.spd + b.phase;
+    const bx = b.cx + Math.cos(ang) * b.rad;
+    const by = b.cy + Math.sin(ang * 1.4) * 5.0 + flee * 75.0;
+    const bz = b.cz + Math.sin(ang) * b.rad - flee * 340.0;
+    const flap = Math.sin(t * 11.0 + b.phase * 3.0) * 0.42;
+    dummy.position.set(bx, by, bz);
+    dummy.rotation.set(flap * 0.3, -ang, flap);
+    dummy.scale.setScalar(1.0);
+    dummy.updateMatrix();
+    birdInst.setMatrixAt(i, dummy.matrix);
+  }
+  birdInst.instanceMatrix.needsUpdate = true;
+
+  // 6. Update Collapsing Hero Skyscrapers (realistic tilt, shear, crumple & topple!)
+  for (let i = 0; i < collapsibleBuildings.length; i++) {
+    const cb = collapsibleBuildings[i];
+    const dt = Math.max(0, t - cb.spec.hitT);
+
+    if (dt <= 0) {
+      cb.midPivot.position.set(0, cb.baseH, 0);
+      cb.midPivot.rotation.set(0, 0, 0);
+      cb.topPivot.position.set(0, cb.baseH + cb.midH, 0);
+      cb.topPivot.rotation.set(0, 0, 0);
+      continue;
+    }
+
+    // Accelerating gravity collapse (clamped smoothly once submerged/fallen)
+    const pMid = clamp(dt / 3.4, 0, 1);
+    const gMid = pMid * pMid;
+    const pTop = clamp(dt / 3.9, 0, 1);
+    const gTop = Math.pow(pTop, 1.85);
+
+    // Subtle high-frequency structural shudder right on impact
+    const jolt = Math.exp(-dt * 2.8) * Math.sin(dt * 38.0) * 0.9;
+
+    // Mid section pancakes downward and leans in flood direction
+    cb.midPivot.position.set(
+      cb.spec.dirX * gMid * 14 + jolt,
+      cb.baseH - gMid * (cb.baseH * 0.72 + cb.midH * 0.42),
+      cb.spec.dirZ * gMid * 18
+    );
+    cb.midPivot.rotation.set(
+      cb.spec.dirZ * gMid * 0.62,
+      cb.spec.roll * gMid * 0.45,
+      -cb.spec.dirX * gMid * 0.58
+    );
+
+    // Upper tower shears cleanly along fracture plane, slides & topples 72 degrees into the flooded street!
+    const fallAngle = gTop * 1.28; // ~73 degrees
+    cb.topPivot.position.set(
+      cb.spec.dirX * (gTop * 42 + pTop * 8) + jolt * 1.2,
+      Math.max(4.0, (cb.baseH + cb.midH) - gTop * (cb.baseH + cb.midH + 14)),
+      cb.spec.dirZ * (gTop * 56 + pTop * 10)
+    );
+    cb.topPivot.rotation.set(
+      cb.spec.dirZ * fallAngle,
+      cb.spec.roll * gTop * 0.85,
+      -cb.spec.dirX * fallAngle * 0.92
+    );
+  }
+
+  // 7. Update Volumetric Spray, Crest Spindrift, Impact Geysers & Street Surge Mist
+  {
+    const pos = sprayCloud.positions;
+    const col = sprayCloud.colors;
+    const siz = sprayCloud.sizes;
+    const alp = sprayCloud.alphas;
+
+    const crestActive = smoothstep(5.2, 7.2, t) * (1.0 - smoothstep(13.0, 16.5, t));
+    const impactAge = Math.max(0, t - 11.75);
+    const impactActive = smoothstep(11.7, 12.2, t) * (1.0 - smoothstep(16.8, 20.0, t));
+
+    for (let i = 0; i < SPRAY_COUNT; i++) {
+      const s = spraySeeds[i];
+      let px = 0, py = -500, pz = 0, sz = 0, al = 0;
+      let cr = 1.0, cg = 0.86, cb = 0.74;
+
+      if (s.kind === 0 && crestActive > 0.01) {
+        // Blowing spindrift & curling whitewater mist hugging the breaking 200m wave lip
+        const cycle = (t * (0.48 + s.r2 * 0.35) + s.r1) % 1.0;
+        const x = s.x;
+        const waveZLocal = wk.waveZ + 26.0 * Math.sin(x * 0.0042 + 0.3) + 11.0 * Math.cos(x * 0.0115 - 0.7) + 0.000085 * x * x;
+        const xMod = 1.0 + 0.065 * Math.sin(x * 0.0085 + 0.4) - 0.16 * smoothstep(320, 1150, Math.abs(x));
+        const crestH = wk.waveH * xMod;
+        const curlShift = -wk.curlAmt * crestH * 0.24;
+
+        px = x + (s.r3 - 0.5) * 28 + cycle * 16 * (s.r4 - 0.5);
+        py = crestH * (0.88 + s.r3 * 0.11) + cycle * (8 + s.r2 * 14) - cycle * cycle * 22;
+        pz = waveZLocal + curlShift + (cycle * (28 + s.r4 * 44) - 10);
+        sz = (36 + s.r2 * 56) * (0.65 + cycle * 0.85);
+        al = Math.sin(cycle * Math.PI) * crestActive * 0.34 * smoothstep(45, 130, wk.waveH);
+        // Backlit golden-peach crest mist!
+        cr = 1.08; cg = 0.85; cb = 0.68;
+      } else if (s.kind === 1 && impactActive > 0.01) {
+        // Colossal 240m coastal impact plumes exploding upward when the wave hits the seawall & front towers!
+        const localT = Math.max(0, impactAge - s.r1 * 1.35);
+        if (localT > 0) {
+          const life = clamp(localT / (3.5 + s.r2 * 2.5), 0, 1);
+          const vUp = 72 + s.r3 * 124;
+          const vBack = -18 - s.r4 * 52;
+          px = s.x + (s.r2 - 0.5) * 42 * life;
+          py = 16 + vUp * localT - 0.5 * 24.0 * localT * localT;
+          pz = -28 - s.r1 * 68 + vBack * localT;
+          sz = (44 + s.r2 * 68) * (0.58 + life * 1.25);
+          al = Math.sin(life * Math.PI) * impactActive * 0.54 * (py > 4 ? 1 : 0);
+          // Warm glowing sunset backlight on high plumes, cooler mist lower down
+          const highLit = smoothstep(38, 170, py);
+          cr = lerp(0.88, 1.18, highLit);
+          cg = lerp(0.82, 0.86, highLit);
+          cb = lerp(0.80, 0.68, highLit);
+        }
+      } else if (s.kind === 2 && wk.surgeMix > 0.05) {
+        // Churning whitewater mist & spray roaring down the flooded streets at the advancing bore front
+        const cycle = (t * (0.62 + s.r3 * 0.45) + s.r1) % 1.0;
+        px = s.x;
+        pz = wk.floodFrontZ + 12 + (s.r2 * 165) - cycle * 48;
+        py = 10 + wk.floodLevel * (0.45 + s.r4 * 0.75) + Math.sin(cycle * Math.PI) * (14 + s.r3 * 22);
+        sz = (28 + s.r2 * 44) * (0.7 + cycle * 0.85);
+        al = Math.sin(cycle * Math.PI) * wk.surgeMix * 0.30;
+        cr = 0.92; cg = 0.84; cb = 0.78;
+      }
+
+      const j = i * 3;
+      pos[j] = px; pos[j + 1] = py; pos[j + 2] = pz;
+      col[j] = cr; col[j + 1] = cg; col[j + 2] = cb;
+      siz[i] = sz;
+      alp[i] = al;
+    }
+    sprayCloud.geo.attributes.position.needsUpdate = true;
+    sprayCloud.geo.attributes.aColor.needsUpdate = true;
+    sprayCloud.geo.attributes.aSize.needsUpdate = true;
+    sprayCloud.geo.attributes.aAlpha.needsUpdate = true;
+  }
+
+  // 8. Update Concrete Collapse Dust & Smoke Plumes
+  {
+    const pos = dustCloud.positions;
+    const col = dustCloud.colors;
+    const siz = dustCloud.sizes;
+    const alp = dustCloud.alphas;
+
+    for (let i = 0; i < DUST_COUNT; i++) {
+      const s = dustSeeds[i];
+      const cb = collapsibleBuildings[s.bIdx];
+      const dt = t - (cb.spec.hitT + s.delay);
+      let px = 0, py = -500, pz = 0, sz = 0, al = 0;
+      let cr = 0.66, cg = 0.56, cbCol = 0.50;
+
+      if (dt > 0) {
+        const life = clamp(dt / 5.4, 0, 1);
+        const expand = Math.pow(life, 0.72);
+        const startY = 8 + s.hFrac * cb.spec.h * 0.78;
+        const spreadR = (10 + s.rad * 48) * expand;
+
+        px = cb.spec.x + Math.cos(s.ang) * spreadR + cb.spec.dirX * expand * 44;
+        py = Math.max(8, startY * (1.0 - expand * 0.55) + s.upSpeed * expand * 1.4);
+        pz = cb.spec.z + Math.sin(s.ang) * spreadR + cb.spec.dirZ * expand * 54;
+        sz = s.size * (0.45 + expand * 1.55);
+        al = smoothstep(0.0, 0.14, life) * (1.0 - smoothstep(0.55, 1.0, life)) * 0.52;
+
+        // Warm ochre-tan concrete dust catching sunset glow
+        const warm = 0.72 + s.tint * 0.36;
+        cr = 0.74 * warm;
+        cg = 0.57 * warm;
+        cbCol = 0.48 * warm;
+      }
+
+      const j = i * 3;
+      pos[j] = px; pos[j + 1] = py; pos[j + 2] = pz;
+      col[j] = cr; col[j + 1] = cg; col[j + 2] = cbCol;
+      siz[i] = sz;
+      alp[i] = al;
+    }
+    dustCloud.geo.attributes.position.needsUpdate = true;
+    dustCloud.geo.attributes.aColor.needsUpdate = true;
+    dustCloud.geo.attributes.aSize.needsUpdate = true;
+    dustCloud.geo.attributes.aAlpha.needsUpdate = true;
+  }
+
+  // 9. Update Instanced Tumbling Debris & Shattered Glass Shards
+  {
+    for (let i = 0; i < DEBRIS_COUNT; i++) {
+      const d = debrisSeeds[i];
+      const cb = collapsibleBuildings[d.bIdx];
+      const dt = t - (cb.spec.hitT + d.delay);
+
+      if (dt <= 0) {
+        dummy.position.set(0, -500, 0);
+        dummy.scale.setScalar(0.001);
+        dummy.updateMatrix();
+        debrisInst.setMatrixAt(i, dummy.matrix);
+        continue;
+      }
+
+      const startY = 6 + d.hFrac * cb.spec.h;
+      let py = startY + d.vy * dt - 0.5 * 22.0 * dt * dt;
+      const px = cb.spec.x + d.ox + (d.vx + cb.spec.dirX * 26) * dt;
+      const pz = cb.spec.z + d.oz + (d.vz + cb.spec.dirZ * 26) * dt;
+
+      if (py < 4.5) {
+        // Bobbing/submerged in floodwater after splashing down
+        py = 4.5 + wk.floodLevel * 0.45 * Math.exp(-Math.max(0, dt - 3.5)) - 2.0;
+      }
+
+      dummy.position.set(px, py, pz);
+      dummy.rotation.set(d.rx * dt, d.ry * dt, d.rz * dt);
+      dummy.scale.set(d.sx, d.sy, d.sz);
+      dummy.updateMatrix();
+      debrisInst.setMatrixAt(i, dummy.matrix);
+    }
+    debrisInst.instanceMatrix.needsUpdate = true;
+  }
+
+  // 10. Update Automatic Cinematic Camera
+  const cam = sampleCamera(t);
+  camera.position.copy(cam.pos);
+  camera.fov = cam.fov;
+  camera.updateProjectionMatrix();
+  tempUp.set(Math.sin(cam.roll), Math.cos(cam.roll), 0);
+  camera.up.copy(tempUp);
+  camera.lookAt(cam.look);
+
+  return wk;
+}
+
+// ============================================================================
+// HUD, CONTROLS (R = RESTART, H = HIDE ALL TEXT) & ANIMATION LOOP
+// ============================================================================
+const hudEl = document.getElementById('hud');
+const fadeEl = document.getElementById('fade-overlay');
+const timeEl = document.getElementById('time-readout');
+const waveEl = document.getElementById('wave-readout');
+const fpsEl = document.getElementById('fps-readout');
+const phaseEl = document.getElementById('phase-label');
+const progressEl = document.getElementById('progress-fill');
+
+const LOOP_DURATION = 20.0;
+let simTime = 0.0;
+let lastNow = performance.now();
+let hudHidden = false;
+let fpsFrames = 0;
+let fpsLastCheck = performance.now();
+
+function restartSimulation() {
+  simTime = 0.0;
+  lastNow = performance.now();
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const key = e.key.toLowerCase();
+  if (key === 'r') {
+    restartSimulation();
+  } else if (key === 'h') {
+    hudHidden = !hudHidden;
+    hudEl.classList.toggle('hidden', hudHidden);
+  }
+});
+
+window.addEventListener('resize', () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  sprayCloud.mat.uniforms.uScale.value = h / 1080;
+  dustCloud.mat.uniforms.uScale.value = h / 1080;
+});
+
+// Expose optional debug hook for headless verification (no visual side effects)
+window.__tsunamiSim = {
+  setTime(sec) {
+    simTime = ((sec % LOOP_DURATION) + LOOP_DURATION) % LOOP_DURATION;
+    const wk = updateSimulation(simTime);
+    updateHUD(simTime, wk);
+    renderer.render(scene, camera);
+  },
+  getTime() { return simTime; },
+  toggleHUD() {
+    hudHidden = !hudHidden;
+    hudEl.classList.toggle('hidden', hudHidden);
+  },
+  restart: restartSimulation
+};
+
+function updateHUD(t, wk) {
+  // Subtle cinematic fade-in (0..0.55s) and fade-out (19.25..20s) for seamless loop
+  let fadeOpacity = 0;
+  if (t < 0.55) fadeOpacity = 1.0 - smoothstep(0.0, 0.55, t);
+  else if (t > 19.25) fadeOpacity = smoothstep(19.25, 20.0, t);
+  fadeEl.style.opacity = fadeOpacity.toFixed(3);
+
+  if (hudHidden) return;
+  timeEl.textContent = t.toFixed(1).padStart(4, '0');
+  waveEl.textContent = Math.round(wk.waveH);
+  progressEl.style.width = `${(t / LOOP_DURATION) * 100}%`;
+
+  if (t < 5.0) {
+    phaseEl.textContent = 'I. Calm Sunset — The Sea Pulls Back';
+  } else if (t < 12.0) {
+    phaseEl.textContent = 'II. The 200-Metre Wall Rises & Approaches';
+  } else {
+    phaseEl.textContent = 'III. Impact — Flooded Streets & Structural Collapse';
+  }
+}
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((now - lastNow) * 0.001, 0.05);
+  lastNow = now;
+
+  simTime += dt;
+  if (simTime >= LOOP_DURATION) {
+    simTime -= LOOP_DURATION;
+  }
+
+  const wk = updateSimulation(simTime);
+  updateHUD(simTime, wk);
+  renderer.render(scene, camera);
+
+  // Smooth FPS counter
+  fpsFrames++;
+  if (now - fpsLastCheck >= 400) {
+    const fps = Math.round((fpsFrames * 1000) / (now - fpsLastCheck));
+    fpsEl.textContent = fps;
+    fpsFrames = 0;
+    fpsLastCheck = now;
+  }
+}
+
+// Initial deterministic render before starting loop
+updateSimulation(0);
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

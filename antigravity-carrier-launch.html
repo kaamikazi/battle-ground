@@ -1,0 +1,3761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CVN-81 TEMPEST // Night Storm Catapult Launch</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #02040a;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #e6eef8;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  /* Seamless loop fade curtain */
+  #fade-curtain {
+    position: fixed;
+    inset: 0;
+    background: #010207;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 1;
+  }
+
+  /* Subtle cinematic letterbox bars (optional feel via HUD) */
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    transition: opacity 0.35s ease;
+  }
+  #hud.hidden {
+    opacity: 0 !important;
+    visibility: hidden;
+  }
+
+  .hud-top-left {
+    position: absolute;
+    top: 26px;
+    left: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+  }
+  .kicker {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.30em;
+    text-transform: uppercase;
+    color: rgba(155, 200, 255, 0.78);
+  }
+  .title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #f3f7ff;
+  }
+  .phase-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #ff9c47;
+  }
+  .phase-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff9c47;
+    box-shadow: 0 0 10px #ff8424;
+  }
+
+  .hud-top-right {
+    position: absolute;
+    top: 26px;
+    right: 32px;
+    display: flex;
+    gap: 22px;
+    text-align: right;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+    font-variant-numeric: tabular-nums;
+  }
+  .telem-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .telem-label {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(170, 195, 225, 0.62);
+  }
+  .telem-val {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #eef5ff;
+  }
+
+  .hud-bottom {
+    position: absolute;
+    left: 32px;
+    right: 32px;
+    bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .timeline-track {
+    position: relative;
+    width: 100%;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 2px;
+    overflow: visible;
+  }
+  .timeline-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: linear-gradient(90deg, #58b4ff 0%, #ff9338 55%, #b8dcff 100%);
+    box-shadow: 0 0 10px rgba(105, 185, 255, 0.7);
+  }
+  .timeline-mark {
+    position: absolute;
+    top: -3px;
+    width: 1px;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.32);
+  }
+  .hud-footer-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    letter-spacing: 0.20em;
+    text-transform: uppercase;
+    color: rgba(190, 212, 238, 0.62);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+  }
+  .key-hints {
+    display: flex;
+    gap: 16px;
+  }
+  .key-cap {
+    display: inline-block;
+    padding: 1px 5px;
+    margin-right: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 3px;
+    color: #eef5ff;
+    font-weight: 600;
+    font-size: 9px;
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="fade-curtain"></div>
+
+<div id="hud">
+  <div class="hud-top-left">
+    <div class="kicker">USS TEMPEST (CVN-81) // NORTH ATLANTIC SQUALL</div>
+    <div class="title">XF-27 VALKYRIE — CATAPULT 01</div>
+    <div class="phase-badge">
+      <span class="phase-dot" id="phase-dot"></span>
+      <span id="phase-text">CATAPULT LOCK &amp; JBD RAISE</span>
+    </div>
+  </div>
+
+  <div class="hud-top-right">
+    <div class="telem-item">
+      <span class="telem-label">MISSION T</span>
+      <span class="telem-val" id="val-time">00.0s</span>
+    </div>
+    <div class="telem-item">
+      <span class="telem-label">AIRSPEED</span>
+      <span class="telem-val" id="val-ias">000 KT</span>
+    </div>
+    <div class="telem-item">
+      <span class="telem-label">ALTITUDE</span>
+      <span class="telem-val" id="val-alt">0066 FT</span>
+    </div>
+    <div class="telem-item">
+      <span class="telem-label">THRUST</span>
+      <span class="telem-val" id="val-thr">15%</span>
+    </div>
+    <div class="telem-item">
+      <span class="telem-label">FPS</span>
+      <span class="telem-val" id="val-fps">60</span>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="timeline-track">
+      <div class="timeline-fill" id="timeline-fill"></div>
+      <div class="timeline-mark" style="left:25%"></div>
+      <div class="timeline-mark" style="left:45%"></div>
+      <div class="timeline-mark" style="left:70%"></div>
+    </div>
+    <div class="hud-footer-row">
+      <span id="act-caption">ACT I // WET DECK PRE-LAUNCH SWEEP</span>
+      <div class="key-hints">
+        <span><span class="key-cap">R</span>RESTART</span>
+        <span><span class="key-cap">H</span>HIDE HUD</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ============================================================================
+// 1. CONSTANTS & UTILITY MATH
+// ============================================================================
+const LOOP_DURATION = 20.0;
+const DECK_Y = 18.0;
+const CAT_X = -4.5;
+const JET_START_Z = -40.0;
+const BOW_EDGE_Z = -148.0;
+const CAT_STROKE_DIST = JET_START_Z - BOW_EDGE_Z; // 108m
+const JET_GEAR_HEIGHT = 2.08;
+const LAUNCH_T0 = 9.0;
+const LAUNCH_EXIT_T = 11.1;
+const CLOUD_BOTTOM_Y = 132.0;
+const CLOUD_TOP_Y = 238.0;
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const smootherstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * t * (t * (t * 6 - 15) + 10);
+};
+function seededRandom(seed) {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+const rand = seededRandom(812701);
+
+// ============================================================================
+// 2. RENDERER, SCENE, CAMERA & POST-PROCESSING
+// ============================================================================
+const renderer = new THREE.WebGLRenderer({
+  antialias: false,
+  powerPreference: 'high-performance',
+  stencil: false
+});
+const getTargetDPR = () => Math.min(window.devicePixelRatio || 1, 1.5);
+renderer.setPixelRatio(getTargetDPR());
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.96;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x02040a);
+const stormFog = new THREE.FogExp2(0x050912, 0.00115);
+scene.fog = stormFog;
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.35, 9000);
+
+// Post-processing with WebGL2 2x MSAA render target (crisp edges + locked 60 FPS @ 1080p)
+const rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+  type: THREE.HalfFloatType,
+  samples: 2
+});
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(getTargetDPR());
+composer.setSize(window.innerWidth, window.innerHeight);
+
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+// Disciplined high-threshold cinematic bloom (keeps night sky deep dark & shock diamonds crisp!)
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(Math.floor(window.innerWidth / 2), Math.floor(window.innerHeight / 2)),
+  0.34,
+  0.32,
+  1.15
+);
+composer.addPass(bloomPass);
+
+// Cinematic Post Shader: subtle vignette, chromatic aberration on heavy shake, heat shimmer screen warp, micro film grain
+const CinematicPostShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+    uHeatCenter: { value: new THREE.Vector2(0.5, 0.5) },
+    uHeatStrength: { value: 0.0 },
+    uChromatic: { value: 0.0005 },
+    uVignette: { value: 0.34 },
+    uFlash: { value: 0.0 },
+    uCloudWhiteout: { value: 0.0 }
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform vec2 uHeatCenter;
+    uniform float uHeatStrength;
+    uniform float uChromatic;
+    uniform float uVignette;
+    uniform float uFlash;
+    uniform float uCloudWhiteout;
+    varying vec2 vUv;
+
+    float hash12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
+    void main() {
+      vec2 uv = vUv;
+
+      // Localized heat shimmer around projected afterburner plume (strictly tight radius on deck!)
+      if (uHeatStrength > 0.001) {
+        vec2 d = uv - uHeatCenter;
+        d.x *= 1.35;
+        float dist = length(d);
+        float mask = smoothstep(0.15, 0.015, dist) * uHeatStrength;
+        float wave1 = sin(uv.y * 115.0 - uTime * 52.0 + uv.x * 32.0);
+        float wave2 = cos(uv.x * 88.0 + uTime * 44.0 - uv.y * 62.0);
+        uv += vec2(wave1, wave2) * 0.0019 * mask;
+      }
+
+      // Subtle radial chromatic aberration (amplified during heavy afterburner vibration)
+      vec2 fromCenter = uv - 0.5;
+      float r2 = dot(fromCenter, fromCenter);
+      vec2 caOffset = fromCenter * (uChromatic * (0.5 + r2 * 2.0));
+
+      float cr = texture2D(tDiffuse, clamp(uv + caOffset, 0.001, 0.999)).r;
+      float cg = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).g;
+      float cb = texture2D(tDiffuse, clamp(uv - caOffset, 0.001, 0.999)).b;
+      vec3 col = clamp(vec3(cr, cg, cb), 0.0, 12.0);
+
+      // Subtle cloud penetration atmospheric scatter veil
+      if (uCloudWhiteout > 0.001) {
+        vec3 cloudVeil = vec3(0.06, 0.09, 0.15) + vec3(0.22, 0.34, 0.56) * uFlash;
+        col = mix(col, cloudVeil, uCloudWhiteout * 0.34);
+      }
+
+      // Subtle cinema vignette & micro film grain
+      float vig = 1.0 - smoothstep(0.42, 1.18, length(fromCenter * vec2(1.16, 1.0)));
+      col *= mix(1.0 - uVignette, 1.0, vig);
+
+      float grain = (hash12(vUv * 1200.0 + fract(uTime * 17.3)) - 0.5) * 0.014;
+      col += grain;
+
+      gl_FragColor = vec4(max(col, 0.0), 1.0);
+    }
+  `
+};
+const postPass = new ShaderPass(CinematicPostShader);
+composer.addPass(postPass);
+composer.addPass(new OutputPass());
+
+// ============================================================================
+// 3. PROCEDURAL ENVIRONMENT MAP (PMREM FOR WET DECK & STEALTH METALS)
+// ============================================================================
+function buildStormEnvMap() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+
+  const envScene = new THREE.Scene();
+  const envGeo = new THREE.SphereGeometry(50, 32, 24);
+  const envMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: /* glsl */`
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        float y = d.y;
+        vec3 col = mix(vec3(0.010, 0.018, 0.032), vec3(0.032, 0.056, 0.105), smoothstep(-0.2, 0.6, y));
+        // Moonlit upper cloud rim glow
+        vec3 moonDir = normalize(vec3(-0.35, 0.42, -0.84));
+        float m = max(dot(d, moonDir), 0.0);
+        col += vec3(0.38, 0.54, 0.82) * pow(m, 20.0) * 0.85;
+        col += vec3(0.14, 0.24, 0.42) * pow(m, 5.0) * 0.30;
+        // Carrier island floodlight specular bounce cards (starboard high)
+        vec3 floodDir1 = normalize(vec3(0.75, 0.28, 0.25));
+        col += vec3(0.62, 0.72, 0.88) * pow(max(dot(d, floodDir1), 0.0), 28.0) * 1.15;
+        vec3 floodDir2 = normalize(vec3(0.65, 0.22, -0.35));
+        col += vec3(0.78, 0.58, 0.34) * pow(max(dot(d, floodDir2), 0.0), 34.0) * 0.80;
+        // Storm horizon band
+        col += vec3(0.04, 0.065, 0.12) * exp(-abs(y) * 9.0);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  envScene.add(new THREE.Mesh(envGeo, envMat));
+  const envTex = pmrem.fromScene(envScene, 0.03).texture;
+  envGeo.dispose();
+  envMat.dispose();
+  pmrem.dispose();
+  return envTex;
+}
+scene.environment = buildStormEnvMap();
+scene.environmentIntensity = 0.72;
+
+// ============================================================================
+// 4. PROCEDURAL CANVAS TEXTURES (ZERO EXTERNAL ASSETS)
+// ============================================================================
+function createSoftCloudTexture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+
+  // Layered soft organic puffs
+  const r = seededRandom(4021);
+  for (let i = 0; i < 42; i++) {
+    const angle = r() * Math.PI * 2;
+    const dist = Math.pow(r(), 0.7) * size * 0.24;
+    const cx = size * 0.5 + Math.cos(angle) * dist;
+    const cy = size * 0.5 + Math.sin(angle) * dist;
+    const rad = size * (0.14 + r() * 0.22);
+    const grad = ctx.createRadialGradient(cx, cy, rad * 0.06, cx, cy, rad);
+    const a = 0.08 + r() * 0.12;
+    grad.addColorStop(0, `rgba(255,255,255,${a})`);
+    grad.addColorStop(0.55, `rgba(235,242,255,${a * 0.45})`);
+    grad.addColorStop(1, 'rgba(210,225,245,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createFlightDeckTextures() {
+  const W = 1024, H = 2048;
+  const diffC = document.createElement('canvas');
+  diffC.width = W; diffC.height = H;
+  const dCtx = diffC.getContext('2d');
+
+  const roughC = document.createElement('canvas');
+  roughC.width = W; roughC.height = H;
+  const rCtx = roughC.getContext('2d');
+
+  // Base non-skid dark steel flight deck
+  dCtx.fillStyle = '#1b2028';
+  dCtx.fillRect(0, 0, W, H);
+
+  // Base roughness: wet storm deck (~0.24 average with glossy 0.06 puddles & 0.50 dry grit)
+  rCtx.fillStyle = '#4a4a4a';
+  rCtx.fillRect(0, 0, W, H);
+
+  const r = seededRandom(9901);
+
+  // Steel plate grid & subtle panel variation
+  for (let py = 0; py < H; py += 64) {
+    for (let px = 0; px < W; px += 64) {
+      const shade = 24 + Math.floor(r() * 12);
+      dCtx.fillStyle = `rgb(${shade},${shade + 4},${shade + 10})`;
+      dCtx.fillRect(px, py, 63, 63);
+    }
+  }
+
+  // Fine non-skid grit noise
+  for (let i = 0; i < 18000; i++) {
+    const x = r() * W;
+    const y = r() * H;
+    const v = 18 + Math.floor(r() * 24);
+    dCtx.fillStyle = `rgba(${v},${v + 3},${v + 8},0.35)`;
+    dCtx.fillRect(x, y, 2, 2);
+  }
+
+  // Large wet rain puddles & water drainage streaks in roughness map (darker = glossier!)
+  for (let i = 0; i < 110; i++) {
+    const x = r() * W;
+    const y = r() * H;
+    const rx = 25 + r() * 95;
+    const ry = 40 + r() * 180;
+    const g = rCtx.createRadialGradient(x, y, rx * 0.1, x, y, Math.max(rx, ry));
+    const wetVal = Math.floor(10 + r() * 24); // very glossy puddles!
+    g.addColorStop(0, `rgba(${wetVal},${wetVal},${wetVal},0.88)`);
+    g.addColorStop(0.6, `rgba(${wetVal + 18},${wetVal + 18},${wetVal + 18},0.42)`);
+    g.addColorStop(1, 'rgba(74,74,74,0)');
+    rCtx.save();
+    rCtx.translate(x, y);
+    rCtx.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry));
+    rCtx.fillStyle = g;
+    rCtx.beginPath();
+    rCtx.arc(0, 0, Math.max(rx, ry), 0, Math.PI * 2);
+    rCtx.fill();
+    rCtx.restore();
+
+    // Slightly darken wet puddle albedo
+    const dg = dCtx.createRadialGradient(x, y, rx * 0.1, x, y, Math.max(rx, ry));
+    dg.addColorStop(0, 'rgba(7,10,16,0.34)');
+    dg.addColorStop(1, 'rgba(7,10,16,0)');
+    dCtx.fillStyle = dg;
+    dCtx.beginPath();
+    dCtx.arc(x, y, Math.max(rx, ry), 0, Math.PI * 2);
+    dCtx.fill();
+  }
+
+  // Helper: map world deck X (-38..+38 -> 0..W) and Z (-152..+168 -> 0..H)
+  const toU = (wx) => ((wx + 38) / 76) * W;
+  const toV = (wz) => ((wz + 152) / 320) * H;
+
+  // Catapult 1 & Catapult 2 dark recessed steel track grooves & blast scorch marks
+  [CAT_X, 7.5].forEach((cx, idx) => {
+    const ux = toU(cx);
+    const vBow = toV(-147);
+    const vStart = toV(idx === 0 ? -28 : -18);
+
+    // Exhaust scorch zone behind JBD/jet
+    const sg = dCtx.createRadialGradient(ux, toV(-29), 6, ux, toV(-29), 65);
+    sg.addColorStop(0, 'rgba(5,6,8,0.82)');
+    sg.addColorStop(1, 'rgba(5,6,8,0)');
+    dCtx.fillStyle = sg;
+    dCtx.fillRect(ux - 70, toV(-45), 140, 180);
+
+    // Dark recessed steel catapult trough
+    dCtx.fillStyle = '#0c1016';
+    dCtx.fillRect(ux - 10, vBow, 20, vStart - vBow);
+    // Metallic track rails
+    dCtx.fillStyle = '#4c5664';
+    dCtx.fillRect(ux - 11, vBow, 2, vStart - vBow);
+    dCtx.fillRect(ux + 9, vBow, 2, vStart - vBow);
+    dCtx.fillStyle = '#04060a';
+    dCtx.fillRect(ux - 2.5, vBow, 5, vStart - vBow);
+
+    // Glossy metallic rail in roughness map
+    rCtx.fillStyle = '#222222';
+    rCtx.fillRect(ux - 11, vBow, 22, vStart - vBow);
+
+    // Crisp yellow catapult alignment centerline stripes flanking track
+    dCtx.strokeStyle = 'rgba(232, 182, 42, 0.85)';
+    dCtx.lineWidth = 4;
+    dCtx.setLineDash([28, 16]);
+    dCtx.beginPath();
+    dCtx.moveTo(ux - 24, vBow + 10);
+    dCtx.lineTo(ux - 24, vStart);
+    dCtx.moveTo(ux + 24, vBow + 10);
+    dCtx.lineTo(ux + 24, vStart);
+    dCtx.stroke();
+    dCtx.setLineDash([]);
+  });
+
+  // Red & white foul lines along deck edges
+  dCtx.lineWidth = 6;
+  const drawFoulLine = (x1, z1, x2, z2) => {
+    dCtx.strokeStyle = '#d6dce6';
+    dCtx.setLineDash([20, 20]);
+    dCtx.beginPath();
+    dCtx.moveTo(toU(x1), toV(z1));
+    dCtx.lineTo(toU(x2), toV(z2));
+    dCtx.stroke();
+    dCtx.strokeStyle = '#b9342d';
+    dCtx.lineDashOffset = 20;
+    dCtx.beginPath();
+    dCtx.moveTo(toU(x1), toV(z1));
+    dCtx.lineTo(toU(x2), toV(z2));
+    dCtx.stroke();
+    dCtx.setLineDash([]);
+    dCtx.lineDashOffset = 0;
+  };
+  drawFoulLine(-22, -145, -22, 155);
+  drawFoulLine(22, -145, 22, 155);
+
+  // Angled landing area markings (port side, angled ~9 deg)
+  dCtx.save();
+  dCtx.translate(toU(-8), toV(45));
+  dCtx.rotate(-0.155);
+  // White landing border lines
+  dCtx.strokeStyle = 'rgba(225, 232, 240, 0.78)';
+  dCtx.lineWidth = 6;
+  dCtx.beginPath();
+  dCtx.moveTo(-110, -500); dCtx.lineTo(-110, 520);
+  dCtx.moveTo(110, -500); dCtx.lineTo(110, 520);
+  dCtx.stroke();
+  // Yellow dashed centerline
+  dCtx.strokeStyle = 'rgba(235, 192, 52, 0.85)';
+  dCtx.lineWidth = 7;
+  dCtx.setLineDash([34, 24]);
+  dCtx.beginPath();
+  dCtx.moveTo(0, -480); dCtx.lineTo(0, 500);
+  dCtx.stroke();
+  dCtx.setLineDash([]);
+  // Tire rubber skid marks in touchdown zone
+  for (let i = 0; i < 28; i++) {
+    dCtx.fillStyle = `rgba(6, 8, 12, ${0.15 + r() * 0.25})`;
+    dCtx.fillRect(-45 + r() * 90, -100 + r() * 340, 4 + r() * 8, 55 + r() * 140);
+  }
+  dCtx.restore();
+
+  // Giant bow hull number "81"
+  dCtx.save();
+  dCtx.fillStyle = 'rgba(228, 234, 242, 0.82)';
+  dCtx.font = '900 132px "Arial Black", Impact, sans-serif';
+  dCtx.textAlign = 'center';
+  dCtx.textBaseline = 'middle';
+  dCtx.fillText('81', toU(1.5), toV(-128));
+  dCtx.restore();
+
+  // Tie-down padeye dots across deck
+  dCtx.fillStyle = 'rgba(130, 145, 165, 0.35)';
+  for (let z = -140; z < 150; z += 8) {
+    for (let x = -30; x < 30; x += 6) {
+      dCtx.beginPath();
+      dCtx.arc(toU(x), toV(z), 2.2, 0, Math.PI * 2);
+      dCtx.fill();
+    }
+  }
+
+  const diffTex = new THREE.CanvasTexture(diffC);
+  diffTex.colorSpace = THREE.SRGBColorSpace;
+  diffTex.anisotropy = 8;
+
+  const roughTex = new THREE.CanvasTexture(roughC);
+  roughTex.anisotropy = 8;
+
+  return { diffTex, roughTex };
+}
+
+function createStealthJetTexture() {
+  const S = 1024;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+
+  // Have Glass V stealth RAM satin gunmetal base
+  const grad = ctx.createLinearGradient(0, 0, S, S);
+  grad.addColorStop(0, '#363d47');
+  grad.addColorStop(0.5, '#2b313a');
+  grad.addColorStop(1, '#39414d');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, S, S);
+
+  // Subtle two-tone stealth tactical camouflage patches
+  ctx.fillStyle = 'rgba(66, 76, 88, 0.42)';
+  ctx.beginPath();
+  ctx.moveTo(0, 120); ctx.lineTo(420, 80); ctx.lineTo(520, 390); ctx.lineTo(140, 480);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(580, 520); ctx.lineTo(1024, 420); ctx.lineTo(1024, 880); ctx.lineTo(480, 920);
+  ctx.closePath(); ctx.fill();
+
+  // Sawtooth stealth RAM access panel tape lines (signature F-22 / F-35 look)
+  ctx.strokeStyle = 'rgba(98, 108, 122, 0.55)';
+  ctx.lineWidth = 4;
+  for (let row = 90; row < S; row += 170) {
+    ctx.beginPath();
+    ctx.moveTo(0, row);
+    for (let x = 0; x <= S; x += 48) {
+      ctx.lineTo(x + 24, row + (x % 96 === 0 ? 18 : -18));
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(20, 24, 30, 0.55)';
+  ctx.lineWidth = 2;
+  for (let col = 128; col < S; col += 256) {
+    ctx.beginPath();
+    ctx.moveTo(col, 0); ctx.lineTo(col, S);
+    ctx.stroke();
+  }
+
+  // Low-vis naval stencils
+  ctx.fillStyle = 'rgba(135, 148, 165, 0.55)';
+  ctx.font = '700 34px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('NAVY  07', 110, 220);
+  ctx.fillText('VF-81', 640, 740);
+
+  // Red intake danger chevron
+  ctx.strokeStyle = 'rgba(195, 52, 42, 0.72)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(220, 620); ctx.lineTo(260, 650); ctx.lineTo(220, 680);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createIslandNumberTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1d242e';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#d4e2f5';
+  ctx.font = '900 170px "Arial Black", Impact, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('81', 128, 134);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createBridgeWindowTexture(tintHex, consoleHex) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0d1218';
+  ctx.fillRect(0, 0, 512, 128);
+  // Subtle interior instrument console glow + dark steel window mullions
+  const panes = 8;
+  const pw = 512 / panes;
+  for (let i = 0; i < panes; i++) {
+    const x = i * pw + 5;
+    const w = pw - 10;
+    const grad = ctx.createLinearGradient(0, 14, 0, 114);
+    grad.addColorStop(0, '#091016');
+    grad.addColorStop(0.55, tintHex);
+    grad.addColorStop(1, consoleHex);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, 14, w, 100);
+    // Tiny radar/console blips inside bridge
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(x + 8, 76, w * 0.28, 10);
+    ctx.fillRect(x + w * 0.48, 82, w * 0.34, 8);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const cloudPuffTex = createSoftCloudTexture();
+const deckTextures = createFlightDeckTextures();
+const jetSkinTex = createStealthJetTexture();
+const islandNumTex = createIslandNumberTexture();
+const priFlyWinTex = createBridgeWindowTexture('#164a46', '#2aa88c');
+const navWinTex = createBridgeWindowTexture('#3b2410', '#d47c2a');
+
+// ============================================================================
+// 5. LIGHTING RIG (BALANCED MOODY NIGHT CINEMATOGRAPHY — HIGH CONTRAST)
+// ============================================================================
+const hemiLight = new THREE.HemisphereLight(0x284673, 0x070c14, 0.34);
+scene.add(hemiLight);
+
+const moonDirLight = new THREE.DirectionalLight(0x98c2ff, 0.72);
+moonDirLight.position.set(-95, 135, -180);
+moonDirLight.castShadow = true;
+moonDirLight.shadow.mapSize.set(2048, 2048);
+moonDirLight.shadow.camera.near = 20;
+moonDirLight.shadow.camera.far = 420;
+const sc = 110;
+moonDirLight.shadow.camera.left = -sc;
+moonDirLight.shadow.camera.right = sc;
+moonDirLight.shadow.camera.top = sc;
+moonDirLight.shadow.camera.bottom = -sc;
+moonDirLight.shadow.bias = -0.0005;
+moonDirLight.shadow.normalBias = 0.04;
+scene.add(moonDirLight);
+
+const lightningDirLight = new THREE.DirectionalLight(0xc2dcff, 0.0);
+lightningDirLight.position.set(-240, 190, -280);
+scene.add(lightningDirLight);
+
+const abMainLight = new THREE.PointLight(0xff7224, 0.0, 125, 1.7);
+scene.add(abMainLight);
+const abCoreLight = new THREE.PointLight(0x52b6ff, 0.0, 48, 1.8);
+scene.add(abCoreLight);
+
+// ============================================================================
+// 6. SKY DOME, STARFIELD & RADIANT MOON (TRANSITIONS ABOVE CLOUD DECK)
+// ============================================================================
+// Positioned heroically in the upper-forward sky along the jet's breakout heading!
+const MOON_DIR = new THREE.Vector3(-0.46, 0.38, -0.80).normalize();
+
+const skyUniforms = {
+  uTime: { value: 0 },
+  uAboveClouds: { value: 0 },
+  uLightning: { value: 0 },
+  uMoonDir: { value: MOON_DIR }
+};
+
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(4800, 48, 32),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: skyUniforms,
+    vertexShader: /* glsl */`
+      varying vec3 vWorldDir;
+      void main() {
+        vWorldDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      uniform float uAboveClouds;
+      uniform float uLightning;
+      uniform vec3 uMoonDir;
+      varying vec3 vWorldDir;
+
+      float hash(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+      float noise3(vec3 x) {
+        vec3 i = floor(x);
+        vec3 f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+              mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+          mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+              mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z
+        );
+      }
+
+      void main() {
+        vec3 d = normalize(vWorldDir);
+        float y = d.y;
+
+        // Storm night sky (below clouds): deep dark moody squall
+        vec3 stormHorizon = vec3(0.018, 0.032, 0.062);
+        vec3 stormZenith = vec3(0.004, 0.008, 0.018);
+        vec3 stormSky = mix(stormHorizon, stormZenith, smoothstep(-0.05, 0.65, y));
+
+        // Distant storm cloud band turbulence in sky dome
+        float n = noise3(d * 6.0 + vec3(uTime * 0.03, 0.0, uTime * 0.02));
+        stormSky += vec3(0.028, 0.048, 0.092) * n * smoothstep(0.45, -0.05, y);
+        // Lightning sky sheet glow
+        float lDir = pow(max(dot(d, normalize(vec3(-0.65, 0.25, -0.72))), 0.0), 3.0);
+        stormSky += vec3(0.32, 0.50, 0.88) * uLightning * (0.28 + 0.78 * lDir);
+
+        // Clear high-altitude moonlit star sky (above clouds): crisp deep midnight indigo
+        vec3 clearHorizon = vec3(0.024, 0.048, 0.098);
+        vec3 clearZenith = vec3(0.002, 0.005, 0.014);
+        vec3 clearSky = mix(clearHorizon, clearZenith, smoothstep(-0.02, 0.48, y));
+
+        // Subtle Milky Way galactic band
+        float mwAxis = abs(dot(d, normalize(vec3(0.62, 0.58, -0.52))));
+        float mwBand = exp(-mwAxis * 8.0) * smoothstep(0.04, 0.28, y);
+        float mwDetail = noise3(d * 14.0) * 0.6 + noise3(d * 30.0) * 0.4;
+        clearSky += vec3(0.045, 0.068, 0.125) * mwBand * mwDetail;
+
+        vec3 sky = mix(stormSky, clearSky, uAboveClouds);
+
+        // Crisp radiant Moon with lunar maria detail & tight cinematic halo (never blinding whiteout!)
+        float mDot = max(dot(d, uMoonDir), 0.0);
+        float moonDisc = smoothstep(0.9978, 0.9985, mDot);
+        float maria = noise3(d * 95.0) * 0.26 + noise3(d * 210.0) * 0.12;
+        vec3 moonCol = vec3(0.96, 1.02, 1.16) * (1.0 - maria);
+        float innerHalo = pow(mDot, 160.0) * 0.55;
+        float outerHalo = pow(mDot, 18.0) * 0.14;
+
+        sky += vec3(0.32, 0.48, 0.80) * outerHalo * mix(0.15, 1.0, uAboveClouds);
+        sky += vec3(0.55, 0.72, 0.96) * innerHalo * mix(0.05, 1.0, uAboveClouds);
+        sky = mix(sky, moonCol * 1.12, moonDisc * smoothstep(0.15, 0.72, uAboveClouds));
+
+        gl_FragColor = vec4(sky, 1.0);
+      }
+    `
+  })
+);
+scene.add(skyDome);
+
+// Crisp multi-temperature starfield (4,200 twinkling stars, appears cleanly above storm cloud deck)
+const starUniforms = {
+  uTime: { value: 0 },
+  uOpacity: { value: 0 }
+};
+function createStarfield() {
+  const count = 4200;
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  const sz = new Float32Array(count);
+  const ph = new Float32Array(count);
+  const r = seededRandom(55123);
+  const palette = [
+    new THREE.Color(0xd8e8ff),
+    new THREE.Color(0xffffff),
+    new THREE.Color(0xffe8cc),
+    new THREE.Color(0xa6cbff),
+    new THREE.Color(0xffd2a8)
+  ];
+
+  for (let i = 0; i < count; i++) {
+    const u = r();
+    const v = r();
+    const theta = u * Math.PI * 2;
+    const phi = Math.acos(0.02 + v * 0.98); // upper hemisphere
+    const rad = 4100 + r() * 350;
+    pos[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
+    pos[i * 3 + 1] = rad * Math.cos(phi);
+    pos[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta);
+
+    const c = palette[Math.floor(r() * palette.length)];
+    const bright = 0.45 + Math.pow(r(), 2.2) * 0.95;
+    col[i * 3] = c.r * bright;
+    col[i * 3 + 1] = c.g * bright;
+    col[i * 3 + 2] = c.b * bright;
+
+    sz[i] = 1.4 + Math.pow(r(), 3.0) * 4.2;
+    ph[i] = r() * Math.PI * 2;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+  geo.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+    uniforms: starUniforms,
+    vertexShader: /* glsl */`
+      attribute vec3 aColor;
+      attribute float aSize;
+      attribute float aPhase;
+      uniform float uTime;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main() {
+        vColor = aColor;
+        vTwinkle = 0.72 + 0.28 * sin(uTime * (1.8 + mod(aPhase, 2.5)) + aPhase);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize * (900.0 / max(-mvPos.z, 1.0)) * 4.0;
+        gl_PointSize = clamp(gl_PointSize, 1.0, 5.5);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uOpacity;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float d = length(c) * 2.0;
+        float alpha = smoothstep(1.0, 0.05, d);
+        alpha = pow(alpha, 1.8) * vTwinkle * uOpacity;
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(vColor * 1.4, alpha);
+      }
+    `
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  return pts;
+}
+const starfield = createStarfield();
+scene.add(starfield);
+
+// ============================================================================
+// 7. RAGING STORM OCEAN (6-WAVE GERSTNER SHADER + FOAM + LIVE AFTERBURNER GLOW)
+// ============================================================================
+const oceanUniforms = {
+  uTime: { value: 0 },
+  uLightning: { value: 0 },
+  uMoonDir: { value: MOON_DIR },
+  uAbPos: { value: new THREE.Vector3(0, 20, -40) },
+  uAbIntensity: { value: 0 },
+  uCarrierPos: { value: new THREE.Vector3(0, 0, 0) },
+  uAboveClouds: { value: 0 }
+};
+
+function createStormOcean() {
+  // Radial-concentrated plane: fine triangles around carrier & low-altitude flight path, wide to horizon
+  const segs = 220;
+  const geo = new THREE.PlaneGeometry(2, 2, segs, segs);
+  geo.rotateX(-Math.PI / 2);
+  const posAttr = geo.attributes.position;
+  for (let i = 0; i < posAttr.count; i++) {
+    const nx = posAttr.getX(i); // -1..1
+    const nz = posAttr.getZ(i); // -1..1
+    // Non-linear stretch: very dense within +/-450m, reaching +/-3600m horizon
+    const sx = Math.sign(nx) * (Math.pow(Math.abs(nx), 1.85) * 3600);
+    const sz = Math.sign(nz) * (Math.pow(Math.abs(nz), 1.85) * 3600) - 350;
+    posAttr.setXYZ(i, sx, 0, sz);
+  }
+  geo.computeBoundingSphere();
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: oceanUniforms,
+    vertexShader: /* glsl */`
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      varying float vFoam;
+      varying float vCrest;
+
+      void addGerstner(vec2 pos, vec2 dir, float steep, float wl, float spd, float t,
+                       inout vec3 disp, inout vec3 tangent, inout vec3 binormal) {
+        float k = 6.2831853 / wl;
+        float c = sqrt(9.8 / k) * spd;
+        vec2 d = normalize(dir);
+        float f = k * (dot(d, pos) - c * t);
+        float a = steep / k;
+
+        float cf = cos(f);
+        float sf = sin(f);
+        disp.x += d.x * (a * cf);
+        disp.y += a * sf;
+        disp.z += d.y * (a * cf);
+
+        tangent += vec3(-d.x * d.x * (steep * sf), d.x * (steep * cf), -d.x * d.y * (steep * sf));
+        binormal += vec3(-d.x * d.y * (steep * sf), d.y * (steep * cf), -d.y * d.y * (steep * sf));
+      }
+
+      void main() {
+        vec3 basePos = position;
+        // Fade wave displacement softly at far horizon to avoid aliasing
+        float distFade = 1.0 - smoothstep(1200.0, 3400.0, length(basePos.xz));
+        vec3 disp = vec3(0.0);
+        vec3 T = vec3(1.0, 0.0, 0.0);
+        vec3 B = vec3(0.0, 0.0, 1.0);
+
+        float t = uTime;
+        addGerstner(basePos.xz, vec2(0.82, 0.57), 0.24 * distFade, 125.0, 1.15, t, disp, T, B);
+        addGerstner(basePos.xz, vec2(-0.55, 0.83), 0.22 * distFade, 78.0, 1.25, t, disp, T, B);
+        addGerstner(basePos.xz, vec2(0.95, -0.30), 0.19 * distFade, 44.0, 1.35, t, disp, T, B);
+        addGerstner(basePos.xz, vec2(-0.85, -0.52), 0.16 * distFade, 27.0, 1.45, t, disp, T, B);
+        addGerstner(basePos.xz, vec2(0.32, 0.94), 0.13 * distFade, 16.0, 1.60, t, disp, T, B);
+        addGerstner(basePos.xz, vec2(-0.25, -0.96), 0.10 * distFade, 9.5, 1.75, t, disp, T, B);
+
+        vec3 finalPos = basePos + disp;
+        vec3 N = normalize(cross(B, T));
+
+        vWorldPos = (modelMatrix * vec4(finalPos, 1.0)).xyz;
+        vNormal = N;
+        vCrest = clamp((disp.y + 1.5) / 6.2, 0.0, 1.0);
+        vFoam = smoothstep(2.2, 4.9, disp.y) * distFade;
+
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(finalPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      uniform float uLightning;
+      uniform vec3 uMoonDir;
+      uniform vec3 uAbPos;
+      uniform float uAbIntensity;
+      uniform float uAboveClouds;
+
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      varying float vFoam;
+      varying float vCrest;
+
+      float hash2(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+          mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * vnoise(p);
+          p = p * 2.08 + vec2(13.1, 7.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        // Micro-chop detail normal perturbation
+        vec2 uv1 = vWorldPos.xz * 0.14 + vec2(uTime * 0.55, uTime * 0.32);
+        vec2 uv2 = vWorldPos.xz * 0.36 - vec2(uTime * 0.72, -uTime * 0.48);
+        float h1 = fbm(uv1);
+        float h2 = vnoise(uv2);
+        float detailFade = 1.0 - smoothstep(280.0, 1800.0, length(cameraPosition - vWorldPos));
+        vec3 N = normalize(vNormal + vec3((h1 - 0.5) * 0.45 + (h2 - 0.5) * 0.22, 0.0, (h2 - 0.5) * 0.42) * detailFade);
+
+        float NdotV = max(dot(N, V), 0.001);
+        float fresnel = pow(1.0 - NdotV, 4.2);
+
+        // Deep stormy North Atlantic water color + translucent emerald-teal wave crests
+        vec3 deepCol = vec3(0.005, 0.013, 0.025);
+        vec3 sssCol = vec3(0.018, 0.085, 0.105);
+        float sss = pow(max(vCrest, 0.0), 2.4) * (0.28 + 1.0 * uLightning);
+        vec3 waterCol = mix(deepCol, sssCol, clamp(sss * 0.55, 0.0, 0.75));
+
+        // Sky / storm cloud reflection
+        vec3 skyRefl = mix(vec3(0.016, 0.032, 0.062), vec3(0.055, 0.095, 0.175), uAboveClouds);
+        skyRefl += vec3(0.36, 0.56, 0.92) * uLightning * 0.82;
+        vec3 col = mix(waterCol, skyRefl, clamp(fresnel * 0.86 + 0.05, 0.0, 1.0));
+
+        // Moonlight specular glint on waves
+        vec3 Hmoon = normalize(uMoonDir + V);
+        float specMoon = pow(max(dot(N, Hmoon), 0.0), 120.0) * 0.95 + pow(max(dot(N, Hmoon), 0.0), 22.0) * 0.12;
+        col += vec3(0.45, 0.65, 0.95) * specMoon * (0.55 + 0.55 * uAboveClouds);
+
+        // Lightning flash broad specular sweep across huge storm waves
+        if (uLightning > 0.01) {
+          vec3 Llight = normalize(vec3(-0.62, 0.42, -0.66));
+          vec3 Hlight = normalize(Llight + V);
+          float specL = pow(max(dot(N, Hlight), 0.0), 48.0) * 1.65 + max(dot(N, Llight), 0.0) * 0.34;
+          col += vec3(0.58, 0.76, 1.0) * specL * uLightning;
+        }
+
+        // Carrier floodlight warm/cool reflection glow around ship hull
+        vec2 shipRel = vWorldPos.xz - vec2(12.0, 10.0);
+        float shipGlow = exp(-dot(shipRel, shipRel) / 26000.0);
+        col += vec3(0.11, 0.16, 0.25) * shipGlow * (0.30 + fresnel * 0.9);
+
+        // Dynamic Fighter Jet Afterburner fiery orange-blue reflection on churning waves!
+        if (uAbIntensity > 0.01) {
+          vec3 toAb = uAbPos - vWorldPos;
+          float abDist = length(toAb);
+          vec3 L = toAb / max(abDist, 0.01);
+          float atten = 1.0 / (1.0 + 0.00028 * abDist * abDist);
+          vec3 Hab = normalize(L + V);
+          float specAb = pow(max(dot(N, Hab), 0.0), 42.0) * 2.2 + pow(max(dot(N, Hab), 0.0), 9.0) * 0.42;
+          float diffAb = max(dot(N, L), 0.0) * 0.24;
+          vec3 fireCol = mix(vec3(1.0, 0.38, 0.06), vec3(0.35, 0.72, 1.0), 0.18);
+          col += fireCol * (specAb + diffAb) * atten * uAbIntensity * 1.65;
+        }
+
+        // Crisp storm wind-driven whitecap foam streaks & carrier hull/bow wake
+        float bowDist = length((vWorldPos.xz - vec2(0.0, -148.0)) * vec2(1.4, 0.65));
+        float hullWake = smoothstep(32.0, 14.0, abs(vWorldPos.x)) * smoothstep(-168.0, -140.0, vWorldPos.z) * smoothstep(260.0, 140.0, vWorldPos.z);
+        float sternWake = exp(-pow(vWorldPos.x / (24.0 + max(vWorldPos.z - 150.0, 0.0) * 0.14), 2.0)) * smoothstep(140.0, 185.0, vWorldPos.z) * smoothstep(520.0, 210.0, vWorldPos.z);
+        float bowSplash = exp(-bowDist * 0.065);
+
+        float foamNoise = fbm(vWorldPos.xz * 0.32 + vec2(uTime * 0.9, uTime * 1.4));
+        float foamStreak = fbm(vWorldPos.xz * vec2(0.14, 0.68) + vec2(uTime * 0.4, uTime * 1.8));
+        float whitecap = smoothstep(0.56, 0.84, foamNoise * 0.65 + foamStreak * 0.35 + vFoam * 0.55) * (0.22 + vFoam * 0.85);
+        float totalFoam = clamp(whitecap + (hullWake * 0.30 + sternWake * 0.75 + bowSplash * 0.85) * smoothstep(0.36, 0.72, foamNoise), 0.0, 0.82);
+
+        vec3 foamCol = vec3(0.20, 0.28, 0.38) * (0.50 + uLightning * 1.65) + vec3(0.45, 0.18, 0.05) * uAbIntensity * exp(-length(uAbPos.xz - vWorldPos.xz) * 0.015);
+        col = mix(col, foamCol, totalFoam * detailFade);
+
+        // Distance atmospheric storm fog blend
+        float dist = length(cameraPosition - vWorldPos);
+        float fogDensity = mix(0.00125, 0.00045, uAboveClouds);
+        float fogAmt = 1.0 - exp(-pow(dist * fogDensity, 1.55));
+        vec3 fogColor = mix(vec3(0.015, 0.028, 0.055), vec3(0.032, 0.058, 0.11), uAboveClouds) + vec3(0.22, 0.36, 0.62) * uLightning * 0.55;
+        col = mix(col, fogColor, clamp(fogAmt, 0.0, 1.0));
+
+        gl_FragColor = vec4(max(col, 0.0), 1.0);
+      }
+    `
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+const stormOcean = createStormOcean();
+scene.add(stormOcean);
+
+// ============================================================================
+// 8. AIRCRAFT CARRIER (USS TEMPEST CVN-81) — WET DECK, ISLAND, RADAR, JBD, LIGHTS
+// ============================================================================
+const carrierGroup = new THREE.Group();
+scene.add(carrierGroup);
+
+// Shared wet-deck ripple shader uniforms (animated raindrop ripples on reflective wet flight deck!)
+const wetDeckUniforms = {
+  uTime: { value: 0 },
+  uRainAmount: { value: 1.0 }
+};
+
+function createCarrier() {
+  const hullMat = new THREE.MeshStandardMaterial({
+    color: 0x262e39,
+    roughness: 0.52,
+    metalness: 0.58
+  });
+  const darkMetalMat = new THREE.MeshStandardMaterial({
+    color: 0x161b24,
+    roughness: 0.36,
+    metalness: 0.78
+  });
+  const superMat = new THREE.MeshStandardMaterial({
+    color: 0x2d3644,
+    roughness: 0.42,
+    metalness: 0.55
+  });
+  const glassMat = new THREE.MeshStandardMaterial({
+    map: priFlyWinTex,
+    emissiveMap: priFlyWinTex,
+    emissive: 0x52ffca,
+    emissiveIntensity: 0.72,
+    roughness: 0.10,
+    metalness: 0.85
+  });
+  const amberGlassMat = new THREE.MeshStandardMaterial({
+    map: navWinTex,
+    emissiveMap: navWinTex,
+    emissive: 0xff9b42,
+    emissiveIntensity: 0.68,
+    roughness: 0.14,
+    metalness: 0.82
+  });
+
+  // --- A. Wet Reflective Flight Deck with animated raindrop ripple rings ---
+  const deckGeo = new THREE.BoxGeometry(76, 2.2, 320, 1, 1, 1);
+  // Shift Z so bow is at -152 and stern at +168 (center at z=+8)
+  deckGeo.translate(0, DECK_Y - 1.1, 8);
+
+  const deckMat = new THREE.MeshStandardMaterial({
+    map: deckTextures.diffTex,
+    roughnessMap: deckTextures.roughTex,
+    roughness: 0.88,
+    metalness: 0.42,
+    envMapIntensity: 1.85
+  });
+
+  deckMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = wetDeckUniforms.uTime;
+    shader.uniforms.uRainAmount = wetDeckUniforms.uRainAmount;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWetWPos;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvWetWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', /* glsl */`
+        #include <common>
+        uniform float uTime;
+        uniform float uRainAmount;
+        varying vec3 vWetWPos;
+
+        float rainRippleHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        }
+        vec2 rainRipples(vec2 p, float t) {
+          vec2 grad = vec2(0.0);
+          for (int k = 0; k < 2; k++) {
+            float sc = (k == 0) ? 1.85 : 3.2;
+            vec2 sp = p * sc;
+            vec2 cell = floor(sp);
+            vec2 f = fract(sp) - 0.5;
+            float rnd = rainRippleHash(cell + float(k) * 19.3);
+            float cycle = fract(t * (1.7 + rnd * 0.8) + rnd);
+            vec2 center = vec2(rainRippleHash(cell + 3.1) - 0.5, rainRippleHash(cell + 7.7) - 0.5) * 0.45;
+            vec2 d = f - center;
+            float r = length(d);
+            float ring = sin((r - cycle * 0.45) * 42.0) * exp(-abs(r - cycle * 0.45) * 14.0) * (1.0 - cycle);
+            grad += (d / max(r, 0.0001)) * ring * 0.14;
+          }
+          return grad;
+        }
+      `)
+      .replace('#include <normal_fragment_maps>', /* glsl */`
+        #include <normal_fragment_maps>
+        // Perturb upward-facing flight deck normal with live raindrop ripples
+        if (vWetWPos.y > 16.5 && uRainAmount > 0.05) {
+          vec2 rg = rainRipples(vWetWPos.xz, uTime) * uRainAmount;
+          vec3 worldPerturb = vec3(rg.x, 0.0, rg.y);
+          vec3 viewPerturb = (viewMatrix * vec4(worldPerturb, 0.0)).xyz;
+          normal = normalize(normal + viewPerturb * 0.55);
+        }
+      `);
+  };
+
+  const deckMesh = new THREE.Mesh(deckGeo, deckMat);
+  deckMesh.receiveShadow = true;
+  carrierGroup.add(deckMesh);
+
+  // Port angled deck extension overhang
+  const angledShape = new THREE.Shape();
+  angledShape.moveTo(-38, -60);
+  angledShape.lineTo(-50, -20);
+  angledShape.lineTo(-47, 118);
+  angledShape.lineTo(-38, 138);
+  angledShape.closePath();
+  const angledGeo = new THREE.ExtrudeGeometry(angledShape, { depth: 2.2, bevelEnabled: false });
+  angledGeo.rotateX(Math.PI / 2);
+  angledGeo.translate(0, DECK_Y, 0);
+  const angledMesh = new THREE.Mesh(angledGeo, hullMat);
+  angledMesh.receiveShadow = true;
+  carrierGroup.add(angledMesh);
+
+  // --- B. Massive Carrier Hull, Flared Bow & Sponsons ---
+  const hullBody = new THREE.Mesh(new THREE.BoxGeometry(52, 24, 285), hullMat);
+  hullBody.position.set(0, 5.2, 16);
+  carrierGroup.add(hullBody);
+
+  // Sharp tapered bow prow extending under flight deck
+  const bowGeo = new THREE.CylinderGeometry(6, 26, 56, 4);
+  bowGeo.rotateY(Math.PI / 4);
+  bowGeo.rotateX(Math.PI / 2);
+  bowGeo.scale(1.15, 0.65, 1.0);
+  const bowMesh = new THREE.Mesh(bowGeo, hullMat);
+  bowMesh.position.set(0, 6.2, -135);
+  carrierGroup.add(bowMesh);
+
+  // Side deck-edge catwalks, sponsons & hangar bay recesses
+  for (const side of [-1, 1]) {
+    const catwalk = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.4, 305), darkMetalMat);
+    catwalk.position.set(side * 39.2, DECK_Y - 1.7, 8);
+    carrierGroup.add(catwalk);
+
+    // Side weapons/radar sponsons
+    for (const sz of [-110, -35, 65, 135]) {
+      const sponson = new THREE.Mesh(new THREE.BoxGeometry(6.5, 4.2, 16), hullMat);
+      sponson.position.set(side * 33.5, DECK_Y - 4.2, sz);
+      carrierGroup.add(sponson);
+    }
+
+    // Folded horizontal HF whip antennas along deck edge
+    for (let az = -125; az <= 135; az += 28) {
+      const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 10.5, 5), darkMetalMat);
+      whip.rotation.z = side * (Math.PI / 2 - 0.12);
+      whip.position.set(side * 44.5, DECK_Y - 1.0, az);
+      carrierGroup.add(whip);
+    }
+  }
+
+  // --- C. Arresting Gear Cables (4 taut steel wires across aft landing zone) ---
+  for (let i = 0; i < 4; i++) {
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 38, 6), darkMetalMat);
+    cable.rotation.z = Math.PI / 2;
+    cable.rotation.y = 0.155;
+    cable.position.set(-7, DECK_Y + 0.07, 30 + i * 12);
+    carrierGroup.add(cable);
+  }
+
+  // --- D. Catapult 1 Recessed Steel Slot Rim & Shuttle ---
+  const shuttleGroup = new THREE.Group();
+  const shuttleBody = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.28, 1.9), darkMetalMat);
+  shuttleBody.position.set(0, 0.14, 0);
+  shuttleGroup.add(shuttleBody);
+  shuttleGroup.position.set(CAT_X, DECK_Y, JET_START_Z - 6.8);
+  carrierGroup.add(shuttleGroup);
+
+  // --- E. Articulated Jet Blast Deflector (JBD) behind Catapult 1 ---
+  const jbdPivot = new THREE.Group();
+  jbdPivot.position.set(CAT_X, DECK_Y + 0.04, JET_START_Z + 14.5); // hinge at forward edge of JBD
+  carrierGroup.add(jbdPivot);
+
+  const jbdMat = new THREE.MeshStandardMaterial({
+    color: 0x2a313b,
+    roughness: 0.32,
+    metalness: 0.78
+  });
+  const jbdWarnMat = new THREE.MeshStandardMaterial({
+    color: 0xd9a11e,
+    roughness: 0.45,
+    metalness: 0.3
+  });
+  const jbdPanelGroup = new THREE.Group();
+  jbdPivot.add(jbdPanelGroup);
+
+  // 4 segmented heavy blast deflector panels
+  for (let i = 0; i < 4; i++) {
+    const px = -5.1 + i * 3.4;
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 5.4), jbdMat);
+    panel.position.set(px, 0.18, 2.7);
+    panel.castShadow = true;
+    panel.receiveShadow = true;
+    jbdPanelGroup.add(panel);
+
+    // Ribbed cooling fins on blast face
+    for (let r = 0; r < 5; r++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.10, 0.18), darkMetalMat);
+      rib.position.set(px, 0.37, 0.6 + r * 1.05);
+      jbdPanelGroup.add(rib);
+    }
+    // Hazard yellow top edge strip
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.38, 0.36), jbdWarnMat);
+    strip.position.set(px, 0.18, 5.25);
+    jbdPanelGroup.add(strip);
+  }
+
+  // Hydraulic actuator struts behind JBD
+  const jbdStruts = [];
+  for (const sx of [-4.2, -1.4, 1.4, 4.2]) {
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 4.6, 8), darkMetalMat);
+    strut.position.set(sx, 0.0, 4.8);
+    jbdPivot.add(strut);
+    jbdStruts.push(strut);
+  }
+
+  // --- F. Supercarrier Island Tower (Starboard, Ford-Class Stealth Angles) ---
+  const island = new THREE.Group();
+  island.position.set(30.5, DECK_Y, 18.0);
+  carrierGroup.add(island);
+
+  // Lower main superstructure block
+  const baseBlock = new THREE.Mesh(new THREE.BoxGeometry(11.5, 16, 42), superMat);
+  baseBlock.position.set(0, 8, 0);
+  baseBlock.castShadow = true;
+  baseBlock.receiveShadow = true;
+  island.add(baseBlock);
+
+  // Bridge / Flight Ops tier (sloped stealth sides)
+  const midBlock = new THREE.Mesh(new THREE.BoxGeometry(9.8, 10.5, 31), superMat);
+  midBlock.position.set(0.3, 21.0, -2.5);
+  midBlock.castShadow = true;
+  island.add(midBlock);
+
+  // Primary Flight Control ("Pri-Fly") overhanging illuminated glass observation deck
+  const priFly = new THREE.Mesh(new THREE.BoxGeometry(12.2, 3.6, 15.5), superMat);
+  priFly.position.set(-1.4, 24.5, -5.0);
+  priFly.castShadow = true;
+  island.add(priFly);
+
+  const priFlyGlass = new THREE.Mesh(new THREE.BoxGeometry(12.5, 2.0, 14.2), glassMat);
+  priFlyGlass.position.set(-1.5, 24.6, -5.0);
+  island.add(priFlyGlass);
+
+  // Navigation bridge forward amber-lit windows
+  const navBridgeGlass = new THREE.Mesh(new THREE.BoxGeometry(9.2, 1.8, 11.5), amberGlassMat);
+  navBridgeGlass.position.set(-0.6, 18.2, -13.2);
+  island.add(navBridgeGlass);
+
+  // Phased-array SPY-6 radar flat octagonal panels on island faces
+  const spyMat = new THREE.MeshStandardMaterial({ color: 0x3b4452, roughness: 0.3, metalness: 0.65 });
+  const spyPositions = [
+    [-5.1, 13.5, -14.5, 0, -Math.PI / 2],
+    [0.0, 13.5, -21.1, 0, 0],
+    [-5.1, 13.5, 11.5, 0, -Math.PI / 2]
+  ];
+  spyPositions.forEach(([x, y, z, rx, ry]) => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.45, 8), spyMat);
+    p.rotation.x = Math.PI / 2;
+    p.rotation.z = ry;
+    p.position.set(x, y, z);
+    island.add(p);
+  });
+
+  // Illuminated Hull Number "81" plaque on port side of island
+  const numSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.6, 7.6),
+    new THREE.MeshStandardMaterial({
+      map: islandNumTex,
+      emissiveMap: islandNumTex,
+      emissive: 0x8bb6f0,
+      emissiveIntensity: 0.42,
+      roughness: 0.4
+    })
+  );
+  numSign.rotation.y = -Math.PI / 2;
+  numSign.position.set(-5.85, 10.5, -2.0);
+  island.add(numSign);
+
+  // Island exterior catwalk balconies & structural ribs for rich nautical silhouette
+  for (const by of [7.5, 15.6, 22.8]) {
+    const balcony = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.42, 34), darkMetalMat);
+    balcony.position.set(-0.6, by, -2.0);
+    island.add(balcony);
+  }
+  // Exhaust stack / louver housing on aft island
+  const stack = new THREE.Mesh(new THREE.BoxGeometry(7.2, 6.5, 11.5), darkMetalMat);
+  stack.position.set(0.5, 28.5, 11.5);
+  island.add(stack);
+
+  // Upper stealth sensor tower & tall main mast
+  const upperTower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5.2, 14, 6), superMat);
+  upperTower.position.set(0.5, 33.0, 1.5);
+  upperTower.castShadow = true;
+  island.add(upperTower);
+
+  const mastPole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.2, 16, 8), darkMetalMat);
+  mastPole.position.set(0.5, 47.0, 1.5);
+  island.add(mastPole);
+
+  // Mast crossbars & radomes
+  const yardarm = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.35, 0.4), darkMetalMat);
+  yardarm.position.set(0.5, 45.0, 1.5);
+  island.add(yardarm);
+
+  const radome1 = new THREE.Mesh(new THREE.SphereGeometry(1.45, 14, 10), superMat);
+  radome1.position.set(-3.2, 28.0, -10.5);
+  island.add(radome1);
+  const radome2 = new THREE.Mesh(new THREE.SphereGeometry(1.25, 14, 10), superMat);
+  radome2.position.set(2.2, 28.0, 11.5);
+  island.add(radome2);
+
+  // --- G. Two Continuously Rotating Radar Arrays ---
+  const radarPrimary = new THREE.Group();
+  radarPrimary.position.set(0.5, 40.8, 1.5);
+  const rBar = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.25, 0.55), superMat);
+  const rBack = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 1.4), darkMetalMat);
+  radarPrimary.add(rBar, rBack);
+  island.add(radarPrimary);
+
+  const radarSecondary = new THREE.Group();
+  radarSecondary.position.set(0.5, 55.2, 1.5);
+  const rDish = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.65, 0.35), superMat);
+  radarSecondary.add(rDish);
+  island.add(radarSecondary);
+
+  // --- H. Carrier Deck Floodlights & Blinking Navigation/Deck Edge Lights ---
+  // Calibrated moody sodium/LED island floodlights carving specular reflections across the wet deck
+  const deckFlood1 = new THREE.SpotLight(0xc2ddff, 95, 175, Math.PI / 3.0, 0.62, 1.55);
+  deckFlood1.position.set(24, DECK_Y + 25, -4);
+  deckFlood1.target.position.set(-4, DECK_Y, -46);
+  carrierGroup.add(deckFlood1, deckFlood1.target);
+
+  const deckFlood2 = new THREE.SpotLight(0xffc278, 62, 155, Math.PI / 3.1, 0.65, 1.6);
+  deckFlood2.position.set(24, DECK_Y + 22, 18);
+  deckFlood2.target.position.set(-6, DECK_Y, -18);
+  carrierGroup.add(deckFlood2, deckFlood2.target);
+
+  const bowFlood = new THREE.PointLight(0x8cbaff, 34, 115, 1.65);
+  bowFlood.position.set(16, DECK_Y + 14, -95);
+  carrierGroup.add(bowFlood);
+
+  // Visible floodlight fixture housing glow meshes + soft-feathered volumetric rain-beam shafts
+  const floodGlowMat = new THREE.MeshBasicMaterial({ color: 0xcce4ff });
+  const beamMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      varying vec2 vUv;
+      varying vec3 vN;
+      varying vec3 vV;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv;
+      varying vec3 vN;
+      varying vec3 vV;
+      void main() {
+        float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.2);
+        float lenFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
+        float a = edge * lenFade * 0.095;
+        gl_FragColor = vec4(vec3(0.55, 0.74, 1.0) * a, a);
+      }
+    `
+  });
+  for (let i = 0; i < 4; i++) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.8, 1.4), floodGlowMat);
+    f.position.set(-7.6, 22.8, -11.0 + i * 4.2);
+    island.add(f);
+    if (i === 1 || i === 2) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(13, 36, 20, 1, true), beamMat);
+      cone.position.set(-22, 11.5, -14.0 + i * 4.5);
+      cone.rotation.z = -0.78;
+      island.add(cone);
+    }
+  }
+
+  // Instanced Deck Edge & Catapult Lights (red, amber, green, white blinking)
+  const deckLightsData = [];
+  // Port & Starboard deck perimeter lights
+  for (let z = -146; z <= 146; z += 14) {
+    deckLightsData.push({ pos: new THREE.Vector3(-37.2, DECK_Y + 0.25, z), color: 0xff3b28, phase: z * 0.08, blink: z % 28 === 0 });
+    deckLightsData.push({ pos: new THREE.Vector3(37.2, DECK_Y + 0.25, z), color: 0x35ff88, phase: z * 0.08 + 1.1, blink: z % 28 === 0 });
+  }
+  // Catapult 1 guide amber/white lights
+  for (let z = -144; z <= -28; z += 10) {
+    deckLightsData.push({ pos: new THREE.Vector3(CAT_X - 3.6, DECK_Y + 0.14, z), color: 0xffae33, phase: z * 0.14, blink: true });
+    deckLightsData.push({ pos: new THREE.Vector3(CAT_X + 3.6, DECK_Y + 0.14, z), color: 0xffae33, phase: z * 0.14 + 0.5, blink: true });
+  }
+  // Bow edge bright warning strobes
+  for (let x = -22; x <= 22; x += 7.3) {
+    deckLightsData.push({ pos: new THREE.Vector3(x, DECK_Y + 0.22, -148.5), color: 0x99d6ff, phase: x * 0.25, blink: true });
+  }
+  // Mast top red aircraft obstruction strobes
+  deckLightsData.push({ pos: new THREE.Vector3(31.0, DECK_Y + 56.2, 19.5), color: 0xff2222, phase: 0.0, blink: true, big: true });
+  deckLightsData.push({ pos: new THREE.Vector3(25.0, DECK_Y + 45.4, 19.5), color: 0xff2222, phase: 1.4, blink: true, big: true });
+  deckLightsData.push({ pos: new THREE.Vector3(36.0, DECK_Y + 45.4, 19.5), color: 0xff2222, phase: 2.8, blink: true, big: true });
+
+  const bulbGeo = new THREE.SphereGeometry(0.16, 10, 8);
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const deckLightInstances = new THREE.InstancedMesh(bulbGeo, bulbMat, deckLightsData.length);
+  const dummy = new THREE.Object3D();
+  const tmpColor = new THREE.Color();
+  deckLightsData.forEach((d, i) => {
+    dummy.position.copy(d.pos);
+    const s = d.big ? 2.4 : 1.0;
+    dummy.scale.set(s, d.big ? s : 0.65, s);
+    dummy.updateMatrix();
+    deckLightInstances.setMatrixAt(i, dummy.matrix);
+    tmpColor.setHex(d.color).multiplyScalar(2.4);
+    deckLightInstances.setColorAt(i, tmpColor);
+  });
+  deckLightInstances.instanceMatrix.needsUpdate = true;
+  deckLightInstances.instanceColor.needsUpdate = true;
+  carrierGroup.add(deckLightInstances);
+
+  // --- I. Parked Companion Stealth Fighter on Aft Starboard Deck (Scale & Composition) ---
+  const parkedJet = buildStealthFighter(false).root;
+  parkedJet.position.set(17.5, DECK_Y + JET_GEAR_HEIGHT, 64);
+  parkedJet.rotation.y = 0.58;
+  carrierGroup.add(parkedJet);
+
+  // Optical Landing System ("Meatball") glowing green/amber array on port sponson
+  const olsBox = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 0.8), darkMetalMat);
+  olsBox.position.set(-41.5, DECK_Y + 1.5, 42);
+  const olsLight = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.25, 0.9), new THREE.MeshBasicMaterial({ color: 0x3dff77 }));
+  olsLight.position.set(-41.5, DECK_Y + 1.5, 42);
+  carrierGroup.add(olsBox, olsLight);
+
+  return {
+    shuttleGroup,
+    jbdPanelGroup,
+    jbdStruts,
+    radarPrimary,
+    radarSecondary,
+    deckLightInstances,
+    deckLightsData
+  };
+}
+
+// ============================================================================
+// 9. NEXT-GEN STEALTH FIGHTER JET (XF-27 "VALKYRIE") + AFTERBURNER + VORTICES
+// ============================================================================
+const abUniforms = {
+  uTime: { value: 0 },
+  uIntensity: { value: 0.0 }
+};
+
+function createAfterburnerPlumeMesh() {
+  // Multi-layered volumetric-style custom GLSL shock diamond plume
+  const group = new THREE.Group();
+
+  const outerGeo = new THREE.CylinderGeometry(0.12, 0.56, 11.5, 24, 24, true);
+  outerGeo.rotateX(Math.PI / 2);
+  outerGeo.translate(0, 0, 5.75); // extends along +Z (behind jet)
+
+  const outerMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: abUniforms,
+    vertexShader: /* glsl */`
+      uniform float uTime;
+      uniform float uIntensity;
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        float zNorm = clamp(p.z / 11.5, 0.0, 1.0);
+        // Supersonic plume expansion & Mach pinch oscillation
+        float pinch = 1.0 + 0.14 * sin(zNorm * 38.0 - uTime * 8.0) * (1.0 - zNorm);
+        float turb = sin(p.z * 5.0 - uTime * 68.0 + p.x * 8.0) * 0.045 * zNorm;
+        p.xy *= pinch * (0.78 + 0.35 * uIntensity);
+        p.x += turb;
+        p.y += cos(p.z * 6.0 - uTime * 74.0) * 0.038 * zNorm;
+        p.z *= (0.22 + 0.88 * uIntensity);
+
+        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      uniform float uIntensity;
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y
+        );
+      }
+
+      void main() {
+        if (uIntensity < 0.02) discard;
+        // CylinderGeometry bottom (nozzle base, z=0 after rotateX(+PI/2)) has vUv.y = 0; tip (z=11.5) has vUv.y = 1!
+        float axial = clamp(vUv.y, 0.0, 1.0);
+        // Keep vivid volume from both side-on (Act II) AND rear chase angles (Act III/IV)!
+        float ndv = abs(dot(normalize(vNormal), normalize(vViewDir)));
+        float edge = 0.32 + 0.68 * pow(ndv, 0.72);
+
+        // High-speed supersonic plasma noise streaks
+        float n1 = noise(vec2(vUv.x * 10.0, axial * 14.0 - uTime * 34.0));
+        float n2 = noise(vec2(vUv.x * 22.0 + 3.0, axial * 28.0 - uTime * 52.0));
+        float plasma = 0.68 + 0.32 * (n1 * 0.65 + n2 * 0.35);
+
+        // 7 razor-crisp standing Mach shock diamonds along exhaust axis!
+        float diamondWave = pow(max(0.0, cos((axial * 7.0 - 0.16) * 3.14159265)), 7.5);
+        float diamondFade = smoothstep(0.0, 0.05, axial) * smoothstep(0.95, 0.12, axial);
+        float diamonds = diamondWave * diamondFade;
+
+        // Flickering supersonic roar modulation
+        float flicker = 0.91 + 0.09 * sin(uTime * 88.0) * cos(uTime * 53.0);
+
+        // Signature blue-orange afterburner palette: electric cyan-blue nozzle core -> vivid orange-amber sheath -> bright blue-white Mach diamonds!
+        vec3 coreBlue = vec3(0.32, 0.74, 1.55);
+        vec3 hotWhite = vec3(1.55, 1.28, 0.95);
+        vec3 orangeFire = vec3(1.55, 0.50, 0.07);
+        vec3 deepAmber = vec3(0.95, 0.18, 0.02);
+
+        vec3 baseCol = mix(coreBlue, orangeFire, smoothstep(0.05, 0.42, axial));
+        baseCol = mix(baseCol, deepAmber, smoothstep(0.45, 0.95, axial));
+        vec3 diamondCol = mix(hotWhite, vec3(0.48, 0.88, 1.75), smoothstep(0.68, 0.06, axial)) * 1.65;
+
+        vec3 finalCol = baseCol * plasma * 0.92 + diamondCol * diamonds * (0.65 + 0.85 * uIntensity);
+
+        float axialFade = smoothstep(0.0, 0.035, axial) * pow(max(1.0 - axial, 0.0), 1.18);
+        float alpha = axialFade * edge * uIntensity * flicker * (0.70 + 0.55 * diamonds);
+
+        gl_FragColor = vec4(finalCol * alpha * 1.18, clamp(alpha, 0.0, 0.98));
+      }
+    `
+  });
+
+  const outerPlume = new THREE.Mesh(outerGeo, outerMat);
+  group.add(outerPlume);
+
+  // Inner intense cyan-white Mach diamond spine
+  const innerGeo = new THREE.CylinderGeometry(0.05, 0.34, 8.8, 16, 16, true);
+  innerGeo.rotateX(Math.PI / 2);
+  innerGeo.translate(0, 0, 4.4);
+  const innerMat = outerMat.clone();
+  innerMat.uniforms = abUniforms;
+  const innerPlume = new THREE.Mesh(innerGeo, innerMat);
+  innerPlume.scale.set(0.82, 0.82, 0.92);
+  group.add(innerPlume);
+
+  // 5 Crisp Luminous Mach Shock Diamond Cones inside plume (vivid from every camera angle!)
+  const dMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: abUniforms,
+    vertexShader: /* glsl */`
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      uniform float uIntensity;
+      varying vec2 vUv;
+      void main() {
+        if (uIntensity < 0.08) discard;
+        float r = length((vUv - 0.5) * 2.0);
+        float core = pow(max(1.0 - r, 0.0), 2.2);
+        float flick = 0.88 + 0.12 * sin(uTime * 96.0);
+        vec3 col = mix(vec3(1.5, 0.62, 0.14), vec3(0.55, 0.92, 1.75), core);
+        gl_FragColor = vec4(col * core * uIntensity * flick * 1.15, core * uIntensity * 0.85);
+      }
+    `
+  });
+  for (let d = 0; d < 5; d++) {
+    const zPos = 1.2 + d * 1.55;
+    const rad = 0.56 * (1.0 - d * 0.13);
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(rad * 2.2, rad * 2.2), dMat);
+    disc.position.set(0, 0, zPos);
+    group.add(disc);
+    const finH = new THREE.Mesh(new THREE.PlaneGeometry(rad * 2.0, 1.15), dMat);
+    finH.rotation.x = Math.PI / 2;
+    finH.position.set(0, 0, zPos);
+    group.add(finH);
+    const finV = new THREE.Mesh(new THREE.PlaneGeometry(rad * 2.0, 1.15), dMat);
+    finV.rotation.x = Math.PI / 2;
+    finV.rotation.z = Math.PI / 2;
+    finV.position.set(0, 0, zPos);
+    group.add(finV);
+  }
+
+  // Heat shimmer distortion cone behind the plume
+  const heatGeo = new THREE.CylinderGeometry(0.85, 0.55, 16.0, 14, 8, true);
+  heatGeo.rotateX(Math.PI / 2);
+  heatGeo.translate(0, 0, 12.5);
+  const heatMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: abUniforms,
+    vertexShader: /* glsl */`
+      uniform float uTime;
+      varying vec2 vUv;
+      varying vec3 vN;
+      varying vec3 vV;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        p.x += sin(p.z * 2.4 - uTime * 34.0) * 0.22;
+        p.y += cos(p.z * 2.8 - uTime * 38.0) * 0.22;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      uniform float uIntensity;
+      varying vec2 vUv;
+      varying vec3 vN;
+      varying vec3 vV;
+      void main() {
+        if (uIntensity < 0.05) discard;
+        float a = 1.0 - vUv.y;
+        float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
+        float w = 0.5 + 0.5 * sin(a * 42.0 - uTime * 55.0 + vUv.x * 18.0);
+        float alpha = smoothstep(0.0, 0.12, a) * (1.0 - a) * f * w * 0.12 * uIntensity;
+        gl_FragColor = vec4(vec3(0.95, 0.72, 0.55) * alpha, alpha);
+      }
+    `
+  });
+  group.add(new THREE.Mesh(heatGeo, heatMat));
+
+  return group;
+}
+
+function buildStealthFighter(isHero = true) {
+  const root = new THREE.Group();
+
+  const ramMat = new THREE.MeshStandardMaterial({
+    map: jetSkinTex,
+    color: 0x7c8796,
+    roughness: 0.36,
+    metalness: 0.64,
+    envMapIntensity: 1.15
+  });
+  const darkStealthMat = new THREE.MeshStandardMaterial({
+    color: 0x1d222b,
+    roughness: 0.32,
+    metalness: 0.72
+  });
+  const titaniumMat = new THREE.MeshStandardMaterial({
+    color: 0x484d56,
+    roughness: 0.28,
+    metalness: 0.90
+  });
+  const canopyMat = new THREE.MeshPhysicalMaterial({
+    color: 0x2b2010,
+    emissive: 0x221706,
+    emissiveIntensity: 0.35,
+    roughness: 0.06,
+    metalness: 0.45,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    reflectivity: 1.0,
+    transparent: true,
+    opacity: 0.78
+  });
+  const rubberMat = new THREE.MeshStandardMaterial({
+    color: 0x14161a,
+    roughness: 0.88,
+    metalness: 0.08
+  });
+  const strutMat = new THREE.MeshStandardMaterial({
+    color: 0x9aa4b2,
+    roughness: 0.25,
+    metalness: 0.88
+  });
+
+  // --- 1. Faceted Chined Fuselage (Nose -> -Z, Tail -> +Z, Length ~19.2m) ---
+  // Forward stealth radome nose cone (angled diamond cross-section)
+  const noseGeo = new THREE.ConeGeometry(0.95, 5.2, 4);
+  noseGeo.rotateY(Math.PI / 4);
+  noseGeo.rotateX(-Math.PI / 2);
+  noseGeo.scale(1.18, 0.56, 1.0);
+  const nose = new THREE.Mesh(noseGeo, ramMat);
+  nose.position.set(0, 0.04, -7.2);
+  nose.castShadow = isHero;
+  root.add(nose);
+
+  // Center Blended Wing-Body (BWB) faceted fuselage core
+  const bodyShape = new THREE.Shape();
+  bodyShape.moveTo(-1.05, -0.45);
+  bodyShape.lineTo(-1.85, 0.0);
+  bodyShape.lineTo(-1.15, 0.58);
+  bodyShape.lineTo(0.0, 0.78);
+  bodyShape.lineTo(1.15, 0.58);
+  bodyShape.lineTo(1.85, 0.0);
+  bodyShape.lineTo(1.05, -0.45);
+  bodyShape.closePath();
+
+  const midBodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+    depth: 10.6,
+    bevelEnabled: true,
+    bevelThickness: 0.55,
+    bevelSize: 0.22,
+    bevelSegments: 2
+  });
+  midBodyGeo.translate(0, 0.06, -4.6);
+  const midBody = new THREE.Mesh(midBodyGeo, ramMat);
+  midBody.castShadow = isHero;
+  midBody.receiveShadow = isHero;
+  root.add(midBody);
+
+  // Dorsal spine fairing behind canopy
+  const spineGeo = new THREE.BoxGeometry(1.4, 0.55, 7.6);
+  const spine = new THREE.Mesh(spineGeo, ramMat);
+  spine.position.set(0, 0.72, 1.9);
+  spine.castShadow = isHero;
+  root.add(spine);
+
+  // Twin engine nacelles along aft fuselage
+  for (const s of [-1, 1]) {
+    const nac = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.74, 7.8, 12), ramMat);
+    nac.rotation.x = Math.PI / 2;
+    nac.scale.set(1.08, 0.88, 1.0);
+    nac.position.set(s * 0.92, 0.05, 3.0);
+    nac.castShadow = isHero;
+    root.add(nac);
+
+    // Caret / DSI Supersonic Intakes flanking forward cockpit
+    const intakeOuter = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.76, 3.8), ramMat);
+    intakeOuter.position.set(s * 1.48, -0.04, -2.5);
+    intakeOuter.rotation.y = s * 0.08;
+    intakeOuter.castShadow = isHero;
+    root.add(intakeOuter);
+
+    const intakeDark = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.58, 0.4), new THREE.MeshBasicMaterial({ color: 0x05070b }));
+    intakeDark.position.set(s * 1.45, -0.05, -4.28);
+    root.add(intakeDark);
+
+    // Leading-Edge Extension (LEX) chine strakes blending nose into wings
+    const lexShape = new THREE.Shape();
+    lexShape.moveTo(0, 0);
+    lexShape.lineTo(s * 1.35, 3.4);
+    lexShape.lineTo(0, 4.4);
+    lexShape.closePath();
+    const lexGeo = new THREE.ExtrudeGeometry(lexShape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04 });
+    lexGeo.rotateX(Math.PI / 2);
+    const lex = new THREE.Mesh(lexGeo, ramMat);
+    lex.position.set(s * 0.82, 0.24, -5.6);
+    root.add(lex);
+  }
+
+  // --- 2. Frameless Gold-Tinted Stealth Canopy & Detailed Glowing Cockpit ---
+  const canopyGeo = new THREE.SphereGeometry(0.76, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62);
+  canopyGeo.scale(0.86, 0.92, 3.25);
+  const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+  canopy.position.set(0, 0.68, -3.1);
+  root.add(canopy);
+
+  // Cockpit tub, ejection seat, pilot helmet & glowing green HUD + MFDs
+  const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.78, 0.24), darkStealthMat);
+  seatBack.position.set(0, 0.72, -2.55);
+  seatBack.rotation.x = -0.26;
+  root.add(seatBack);
+
+  const pilotHelmet = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), new THREE.MeshStandardMaterial({ color: 0x222830, roughness: 0.18, metalness: 0.7 }));
+  pilotHelmet.position.set(0, 1.02, -2.75);
+  root.add(pilotHelmet);
+
+  const hudGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.24, 0.18),
+    new THREE.MeshBasicMaterial({ color: 0x26c46a, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+  );
+  hudGlass.position.set(0, 0.84, -3.72);
+  hudGlass.rotation.x = -0.45;
+  root.add(hudGlass);
+
+  const mfdGlow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.52, 0.14, 0.08),
+    new THREE.MeshBasicMaterial({ color: 0x1ea884 })
+  );
+  mfdGlow.position.set(0, 0.62, -3.82);
+  root.add(mfdGlow);
+
+  if (isHero) {
+    const cockpitLight = new THREE.PointLight(0x2ae086, 0.95, 3.8);
+    cockpitLight.position.set(0, 0.85, -3.4);
+    root.add(cockpitLight);
+  }
+
+  // --- 3. Diamond-Trapezoidal Stealth Main Wings + Flush Animated Control Surfaces ---
+  const flaperons = [];
+  for (const s of [-1, 1]) {
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, -1.7);
+    wingShape.lineTo(s * 5.65, 1.65);
+    wingShape.lineTo(s * 5.55, 3.15);
+    wingShape.lineTo(0, 4.05);
+    wingShape.closePath();
+
+    const wingGeo = new THREE.ExtrudeGeometry(wingShape, {
+      depth: 0.09,
+      bevelEnabled: true,
+      bevelThickness: 0.035,
+      bevelSize: 0.05,
+      bevelSegments: 2
+    });
+    wingGeo.rotateX(Math.PI / 2);
+    const wing = new THREE.Mesh(wingGeo, ramMat);
+    wing.position.set(s * 1.42, 0.18, -0.3);
+    wing.castShadow = isHero;
+    wing.receiveShadow = isHero;
+    root.add(wing);
+
+    // Flush integrated trailing-edge flaperon / aileron (zero gap!)
+    const flapPivot = new THREE.Group();
+    flapPivot.position.set(s * 3.85, 0.13, 3.22);
+    const flapMesh = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.09, 0.68), darkStealthMat);
+    flapMesh.position.set(0, 0, 0.34);
+    flapPivot.rotation.y = s * -0.17;
+    flapPivot.add(flapMesh);
+    root.add(flapPivot);
+    flaperons.push({ pivot: flapPivot, side: s });
+
+    // Wingtip Navigation Lights (Port Red, Starboard Green)
+    const navCol = s < 0 ? 0xff2a20 : 0x26ff6e;
+    const navBulb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), new THREE.MeshBasicMaterial({ color: navCol }));
+    navBulb.position.set(s * 7.05, 0.15, 2.15);
+    root.add(navBulb);
+  }
+
+  // --- 4. Twin Canted Stealth V-Tails & Flush Horizontal Stabilators ---
+  const tailPivots = [];
+  for (const s of [-1, 1]) {
+    // Outward-canted stealth vertical stabilizer (sleek tapered diamond profile)
+    const finShape = new THREE.Shape();
+    finShape.moveTo(0, 0);
+    finShape.lineTo(1.55, 2.15);
+    finShape.lineTo(2.75, 2.15);
+    finShape.lineTo(3.35, 0);
+    finShape.closePath();
+
+    const finGeo = new THREE.ExtrudeGeometry(finShape, {
+      depth: 0.075,
+      bevelEnabled: true,
+      bevelThickness: 0.022,
+      bevelSize: 0.03
+    });
+    finGeo.rotateY(-Math.PI / 2);
+    const fin = new THREE.Mesh(finGeo, ramMat);
+    fin.position.set(s * 1.48, 0.38, 3.45);
+    fin.rotation.z = s * -0.48;
+    fin.castShadow = isHero;
+    root.add(fin);
+
+    // All-moving horizontal stabilator (flush aft of wing)
+    const stabPivot = new THREE.Group();
+    stabPivot.position.set(s * 1.62, 0.08, 5.45);
+    const stabShape = new THREE.Shape();
+    stabShape.moveTo(0, -0.75);
+    stabShape.lineTo(s * 2.45, 0.55);
+    stabShape.lineTo(s * 2.25, 1.65);
+    stabShape.lineTo(0, 1.42);
+    stabShape.closePath();
+    const stabGeo = new THREE.ExtrudeGeometry(stabShape, { depth: 0.075, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.025 });
+    stabGeo.rotateX(Math.PI / 2);
+    const stab = new THREE.Mesh(stabGeo, ramMat);
+    stabPivot.add(stab);
+    root.add(stabPivot);
+    tailPivots.push({ pivot: stabPivot, side: s });
+  }
+
+  // Dorsal anti-collision white strobe light (compact, crisp)
+  const strobeMat = new THREE.MeshBasicMaterial({ color: 0xdddddd });
+  const dorsalStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), strobeMat);
+  dorsalStrobe.position.set(0, 1.02, 0.8);
+  root.add(dorsalStrobe);
+
+  // --- 5. Twin Serrated Vectoring Exhaust Nozzles & Incandescent Flameholders ---
+  const nozzlePetals = [];
+  const flameholders = [];
+  const abPlumes = [];
+
+  for (const s of [-1, 1]) {
+    const nozGroup = new THREE.Group();
+    nozGroup.position.set(s * 0.92, 0.04, 6.95);
+    root.add(nozGroup);
+
+    // Outer metallic nozzle collar
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.62, 0.85, 14), titaniumMat);
+    collar.rotation.x = Math.PI / 2;
+    nozGroup.add(collar);
+
+    // 12 articulated stealth sawtooth petals
+    const petalsThisNozzle = [];
+    for (let p = 0; p < 12; p++) {
+      const ang = (p / 12) * Math.PI * 2;
+      const pHolder = new THREE.Group();
+      pHolder.rotation.z = ang;
+      const petal = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 1.08), titaniumMat);
+      petal.position.set(0, 0.56, 0.55);
+      pHolder.add(petal);
+      nozGroup.add(pHolder);
+      petalsThisNozzle.push(petal);
+    }
+    nozzlePetals.push(petalsThisNozzle);
+
+    // Glowing internal turbine/afterburner flameholder disc
+    const fhMat = new THREE.MeshBasicMaterial({ color: 0xff6622 });
+    const fh = new THREE.Mesh(new THREE.CircleGeometry(0.49, 16), fhMat);
+    fh.position.set(0, 0, 0.15);
+    nozGroup.add(fh);
+    flameholders.push(fhMat);
+
+    // Afterburner plume attached directly to nozzle exit
+    if (isHero) {
+      const plume = createAfterburnerPlumeMesh();
+      plume.position.set(0, 0, 0.78);
+      nozGroup.add(plume);
+      abPlumes.push(plume);
+    }
+  }
+
+  // --- 6. Heavy Naval Retractable Landing Gear (Twin Nose + Main Struts + Taxi Light) ---
+  const noseGearPivot = new THREE.Group();
+  noseGearPivot.position.set(0, -0.45, -5.6);
+  root.add(noseGearPivot);
+
+  const noseStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.38, 10), strutMat);
+  noseStrut.position.set(0, -0.68, 0);
+  noseGearPivot.add(noseStrut);
+
+  // Catapult launch bar & holdback tow link
+  const launchBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.95), darkStealthMat);
+  launchBar.position.set(0, -1.32, -0.45);
+  launchBar.rotation.x = 0.35;
+  noseGearPivot.add(launchBar);
+
+  // Twin nose tires
+  for (const w of [-0.20, 0.20]) {
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.16, 16), rubberMat);
+    tire.rotation.z = Math.PI / 2;
+    tire.position.set(w, -1.32, 0.04);
+    noseGearPivot.add(tire);
+  }
+  // Bright white taxi/launch spotlight mounted on nose gear strut
+  const taxiLamp = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff4e0 }));
+  taxiLamp.position.set(0, -0.78, -0.14);
+  noseGearPivot.add(taxiLamp);
+
+  // Main Landing Gear (Port & Starboard)
+  const mainGearPivots = [];
+  for (const s of [-1, 1]) {
+    const mgPivot = new THREE.Group();
+    mgPivot.position.set(s * 1.95, -0.42, 1.55);
+    root.add(mgPivot);
+
+    const mStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.42, 10), strutMat);
+    mStrut.position.set(0, -0.66, 0);
+    mgPivot.add(mStrut);
+
+    const mTire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.26, 18), rubberMat);
+    mTire.rotation.z = Math.PI / 2;
+    mTire.position.set(s * 0.18, -1.24, 0);
+    mgPivot.add(mTire);
+
+    mainGearPivots.push({ pivot: mgPivot, side: s });
+  }
+
+  // --- 7. Dynamic Wingtip & LEX Vapor Vortex Trails (High-Speed Condensation!) ---
+  const vortexRibbons = [];
+  if (isHero) {
+    const vMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: abUniforms.uTime,
+        uOpacity: { value: 0.0 }
+      },
+      vertexShader: /* glsl */`
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform float uTime;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          if (uOpacity < 0.01) discard;
+          float axial = 1.0 - vUv.y;
+          float swirl = 0.65 + 0.35 * sin(axial * 36.0 - uTime * 42.0 + vUv.x * 12.56);
+          float alpha = smoothstep(0.0, 0.06, axial) * pow(max(1.0 - axial, 0.0), 1.55) * swirl * uOpacity;
+          gl_FragColor = vec4(vec3(0.72, 0.84, 1.0) * alpha * 0.68, alpha * 0.42);
+        }
+      `
+    });
+    const vortexPositions = [
+      [-7.0, 0.18, 2.3, 0.11, 0.42, 24.0],
+      [7.0, 0.18, 2.3, 0.11, 0.42, 24.0],
+      [-2.1, 0.35, -1.6, 0.08, 0.35, 16.0],
+      [2.1, 0.35, -1.6, 0.08, 0.35, 16.0]
+    ];
+    vortexPositions.forEach(([x, y, z, r1, r2, len]) => {
+      const g = new THREE.CylinderGeometry(r2, r1, len, 10, 1, true);
+      g.rotateX(Math.PI / 2);
+      g.translate(0, 0, len * 0.5);
+      const m = new THREE.Mesh(g, vMat);
+      m.position.set(x, y, z);
+      root.add(m);
+      vortexRibbons.push(m);
+    });
+    root.userData.vortexMat = vMat;
+  }
+
+  return {
+    root,
+    flaperons,
+    tailPivots,
+    nozzlePetals,
+    flameholders,
+    abPlumes,
+    noseGearPivot,
+    mainGearPivots,
+    dorsalStrobe,
+    strobeMat,
+    vortexMat: root.userData.vortexMat
+  };
+}
+
+const carrier = createCarrier();
+const heroJet = buildStealthFighter(true);
+scene.add(heroJet.root);
+
+// ============================================================================
+// 10. VOLUMETRIC-LOOKING CATAPULT STEAM, SPRAY & EXHAUST SPARKS
+// ============================================================================
+// Catapult steam puffs (Instanced billboarded sprites with dynamic lighting from deck, lightning & afterburner!)
+const STEAM_COUNT = 220;
+const steamUniforms = {
+  uMap: { value: cloudPuffTex },
+  uLightning: { value: 0 },
+  uAbPos: { value: new THREE.Vector3(CAT_X, DECK_Y + 2, JET_START_Z + 8) },
+  uAbIntensity: { value: 0 },
+  uVisibility: { value: 1.0 }
+};
+
+function createSteamSystem() {
+  const geo = new THREE.PlaneGeometry(1, 1);
+  const instGeo = new THREE.InstancedBufferGeometry();
+  instGeo.index = geo.index;
+  instGeo.attributes.position = geo.attributes.position;
+  instGeo.attributes.uv = geo.attributes.uv;
+
+  const offsets = new Float32Array(STEAM_COUNT * 3);
+  const scales = new Float32Array(STEAM_COUNT);
+  const alphas = new Float32Array(STEAM_COUNT);
+  const rots = new Float32Array(STEAM_COUNT);
+
+  instGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+  instGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(scales, 1));
+  instGeo.setAttribute('aAlpha', new THREE.InstancedBufferAttribute(alphas, 1));
+  instGeo.setAttribute('aRot', new THREE.InstancedBufferAttribute(rots, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: steamUniforms,
+    vertexShader: /* glsl */`
+      attribute vec3 aOffset;
+      attribute float aScale;
+      attribute float aAlpha;
+      attribute float aRot;
+      varying vec2 vUv;
+      varying float vAlpha;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vAlpha = aAlpha;
+        float c = cos(aRot);
+        float s = sin(aRot);
+        vec2 rotPos = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * aScale;
+        vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vec3 wPos = aOffset + camRight * rotPos.x + camUp * rotPos.y;
+        vWorldPos = wPos;
+        gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uMap;
+      uniform float uLightning;
+      uniform vec3 uAbPos;
+      uniform float uAbIntensity;
+      uniform float uVisibility;
+      varying vec2 vUv;
+      varying float vAlpha;
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 tex = texture2D(uMap, vUv);
+        float a = tex.a * vAlpha * uVisibility;
+        if (a < 0.008) discard;
+
+        // Ambient carrier floodlight illumination on steam (translucent realistic night mist, never blinding white)
+        vec3 col = vec3(0.16, 0.22, 0.32) + vec3(0.42, 0.58, 0.86) * uLightning * 0.65;
+
+        // Warm-orange & cyan-blue subsurface scattering from afterburner plume!
+        if (uAbIntensity > 0.01) {
+          float d = length(vWorldPos - uAbPos);
+          float abGlow = exp(-d * 0.065) * uAbIntensity;
+          col += mix(vec3(0.95, 0.36, 0.08), vec3(0.32, 0.62, 1.05), smoothstep(14.0, 2.0, d)) * abGlow * 0.85;
+        }
+
+        // Subtle warm amber glow near deck lights
+        float deckProx = exp(-abs(vWorldPos.y - 19.0) * 0.28);
+        col += vec3(0.12, 0.08, 0.04) * deckProx;
+
+        gl_FragColor = vec4(col, clamp(a * 0.72, 0.0, 0.56));
+      }
+    `
+  });
+
+  const mesh = new THREE.Mesh(instGeo, mat);
+  mesh.frustumCulled = false;
+
+  // CPU simulation particle states (220 particles is < 0.04ms per frame!)
+  const particles = [];
+  const r = seededRandom(12345);
+  for (let i = 0; i < STEAM_COUNT; i++) {
+    particles.push({
+      x: CAT_X + (r() - 0.5) * 4,
+      y: DECK_Y + r() * 2,
+      z: -144 + r() * 114,
+      vx: 0, vy: 0, vz: 0,
+      age: r() * 3.5,
+      life: 1.8 + r() * 2.4,
+      size: 2.2 + r() * 3.8,
+      rot: r() * Math.PI * 2,
+      rotSpeed: (r() - 0.5) * 0.8,
+      kind: i < 165 ? 'track' : 'bowSpray'
+    });
+  }
+
+  return { mesh, particles, offsets, scales, alphas, rots, instGeo };
+}
+const steamSys = createSteamSystem();
+scene.add(steamSys.mesh);
+
+// Exhaust Sparks blown off deck & deflected violently upward off the JBD (5-9.5s)
+const SPARK_COUNT = 260;
+function createSparkSystem() {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(SPARK_COUNT * 3);
+  const col = new Float32Array(SPARK_COUNT * 3);
+  const sz = new Float32Array(SPARK_COUNT);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      attribute vec3 aCol;
+      attribute float aSize;
+      varying vec3 vCol;
+      void main() {
+        vCol = aCol;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize * (280.0 / max(-mv.z, 1.0));
+        gl_PointSize = clamp(gl_PointSize, 0.0, 12.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      varying vec3 vCol;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float a = pow(max(1.0 - d, 0.0), 2.2);
+        if (a < 0.02) discard;
+        gl_FragColor = vec4(vCol * 2.2, a);
+      }
+    `
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+
+  const states = [];
+  const r = seededRandom(7731);
+  for (let i = 0; i < SPARK_COUNT; i++) {
+    states.push({
+      x: 0, y: -500, z: 0, vx: 0, vy: 0, vz: 0,
+      age: r() * 0.9, life: 0.35 + r() * 0.65
+    });
+  }
+  return { pts, states, pos, col, sz, geo };
+}
+const sparkSys = createSparkSystem();
+scene.add(sparkSys.pts);
+
+// ============================================================================
+// 11. DRIVING STORM RAIN STREAKS (GPU CAMERA-WRAPPED INSTANCED STREAKS)
+// ============================================================================
+const RAIN_COUNT = 2600;
+const rainUniforms = {
+  uTime: { value: 0 },
+  uCamPos: { value: new THREE.Vector3() },
+  uIntensity: { value: 1.0 },
+  uLightning: { value: 0.0 },
+  uAbPos: { value: new THREE.Vector3() },
+  uAbIntensity: { value: 0.0 }
+};
+
+function createStormRain() {
+  const quad = new THREE.PlaneGeometry(0.032, 1.85);
+  const instGeo = new THREE.InstancedBufferGeometry();
+  instGeo.index = quad.index;
+  instGeo.attributes.position = quad.attributes.position;
+  instGeo.attributes.uv = quad.attributes.uv;
+
+  const seeds = new Float32Array(RAIN_COUNT * 4);
+  const r = seededRandom(31415);
+  for (let i = 0; i < RAIN_COUNT; i++) {
+    seeds[i * 4 + 0] = r();
+    seeds[i * 4 + 1] = r();
+    seeds[i * 4 + 2] = r();
+    seeds[i * 4 + 3] = 0.7 + r() * 0.85;
+  }
+  instGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4));
+
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: rainUniforms,
+    vertexShader: /* glsl */`
+      attribute vec4 aSeed;
+      uniform float uTime;
+      uniform vec3 uCamPos;
+      varying float vAlpha;
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 box = vec3(95.0, 52.0, 95.0);
+        // Wind-driven diagonal rain fall wrapping infinitely around camera!
+        vec3 fall = vec3(-16.0, -46.0, 14.0) * aSeed.w;
+        vec3 rel = mod(aSeed.xyz * box + fall * uTime - uCamPos, box) - box * 0.5;
+        vec3 center = uCamPos + rel;
+
+        // Orient rain streak along velocity vector while billboarding sideways toward camera
+        vec3 streakDir = normalize(fall);
+        vec3 toCam = normalize(uCamPos - center);
+        vec3 side = normalize(cross(streakDir, toCam));
+        vec3 worldPos = center + side * position.x + streakDir * (position.y * (0.85 + 0.5 * aSeed.w));
+
+        vWorldPos = worldPos;
+        float dist = length(rel);
+        vAlpha = smoothstep(48.0, 12.0, dist) * smoothstep(1.2, 4.5, dist);
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uIntensity;
+      uniform float uLightning;
+      uniform vec3 uAbPos;
+      uniform float uAbIntensity;
+      varying float vAlpha;
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      void main() {
+        if (uIntensity < 0.01) discard;
+        float taper = sin(vUv.y * 3.14159265);
+        float a = taper * vAlpha * uIntensity * 0.34;
+        if (a < 0.005) discard;
+
+        vec3 col = vec3(0.45, 0.62, 0.85) * (0.55 + uLightning * 2.1);
+        // Catch fiery orange-blue light when passing near the jet afterburner!
+        if (uAbIntensity > 0.01) {
+          float d = length(vWorldPos - uAbPos);
+          col += vec3(1.5, 0.72, 0.25) * exp(-d * 0.045) * uAbIntensity * 1.8;
+        }
+        gl_FragColor = vec4(col, a);
+      }
+    `
+  });
+
+  const mesh = new THREE.Mesh(instGeo, mat);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+const stormRain = createStormRain();
+scene.add(stormRain);
+
+// ============================================================================
+// 12. VOLUMETRIC-LOOKING STORM CLOUD DECK & MOONLIT SEA OF CLOUDS + LIGHTNING
+// ============================================================================
+const cloudDeckUniforms = {
+  uTime: { value: 0 },
+  uLightning: { value: 0 },
+  uLightningPos: { value: new THREE.Vector3(-180, 185, -360) },
+  uMoonDir: { value: MOON_DIR },
+  uAbPos: { value: new THREE.Vector3() },
+  uAbIntensity: { value: 0 },
+  uAboveClouds: { value: 0 }
+};
+
+// A. Continuous vast undulating Cloud Sea Canopy (y ~ 226m)
+// Looks like ominous dark storm ceiling from below AND breathtaking moonlit billowing sea of clouds from above!
+function createCloudSeaCanopy() {
+  const geo = new THREE.PlaneGeometry(5800, 5800, 128, 128);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: true,
+    side: THREE.DoubleSide,
+    fog: false,
+    uniforms: cloudDeckUniforms,
+    vertexShader: /* glsl */`
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      varying float vBillow;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p); vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y
+        );
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p = p * 2.02 + vec2(9.2, 4.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 p = position;
+        vec2 uv = (p.xz + vec2(uTime * 6.0, uTime * 3.5)) * 0.0028;
+        float b = fbm(uv);
+        float b2 = fbm(uv * 2.4 - vec2(uTime * 0.04));
+        float billow = b * 0.7 + b2 * 0.3;
+        p.y += (billow - 0.5) * 44.0;
+        vBillow = billow;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      uniform float uLightning;
+      uniform vec3 uLightningPos;
+      uniform vec3 uMoonDir;
+      uniform vec3 uAbPos;
+      uniform float uAbIntensity;
+      uniform float uAboveClouds;
+      varying vec3 vWorldPos;
+      varying float vBillow;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p); vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y
+        );
+      }
+
+      void main() {
+        // Screen-space derivative normal for crisp moonlit cloud billows (safe against zero-area NaN!)
+        vec3 rawN = cross(dFdx(vWorldPos), dFdy(vWorldPos));
+        vec3 N = normalize(rawN + vec3(0.0, 0.0001, 0.0));
+        if (!gl_FrontFacing) N = -N;
+
+        float detail = noise(vWorldPos.xz * 0.015 + vec2(uTime * 0.08, 0.0));
+        float ridge = clamp(vBillow * 0.8 + detail * 0.35, 0.0, 1.0);
+
+        // Distance fade softly into horizon
+        float dist = length(vWorldPos.xz - cameraPosition.xz);
+        float edgeAlpha = smoothstep(2850.0, 1650.0, dist);
+        float camVertDist = abs(cameraPosition.y - vWorldPos.y);
+        float pierceFade = smoothstep(4.0, 26.0, camVertDist);
+
+        // Top side (above clouds): rich moody silver-indigo moonlit sea of clouds (never washed out white!)
+        float moonDiff = max(dot(N, uMoonDir), 0.0);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float silverRim = pow(1.0 - max(dot(N, V), 0.0), 2.8) * max(dot(V, -uMoonDir) * 0.5 + 0.5, 0.0);
+
+        vec3 topShadow = vec3(0.018, 0.036, 0.076);
+        vec3 topLit = vec3(0.22, 0.33, 0.54);
+        vec3 topCol = mix(topShadow, topLit, smoothstep(0.24, 0.88, ridge * 0.65 + moonDiff * 0.55));
+        topCol += vec3(0.38, 0.56, 0.88) * silverRim * 0.28;
+
+        // Underneath muffled lightning pulses glowing through the cloud sea
+        float lDist = length(vWorldPos.xz - uLightningPos.xz);
+        float lGlow = exp(-lDist * 0.0022) * uLightning;
+        topCol += vec3(0.28, 0.48, 0.88) * lGlow * 0.72;
+
+        // Underside (below clouds): dark brooding storm belly lit by sheet lightning
+        vec3 underDark = vec3(0.009, 0.016, 0.032);
+        vec3 underMid = vec3(0.036, 0.060, 0.105);
+        vec3 underCol = mix(underDark, underMid, ridge * 0.75);
+        underCol += vec3(0.42, 0.64, 0.96) * (lGlow * 1.45 + uLightning * 0.20 * ridge);
+
+        // Fighter jet afterburner illuminating nearby clouds as it punches through!
+        if (uAbIntensity > 0.01) {
+          float abDist = length(vWorldPos - uAbPos);
+          float abScatter = exp(-abDist * 0.016) * uAbIntensity;
+          vec3 abTint = vec3(0.85, 0.34, 0.09) * abScatter * 0.95;
+          topCol += abTint;
+          underCol += abTint;
+        }
+
+        vec3 col = gl_FrontFacing ? topCol : underCol;
+
+        // Blend far cloud sea seamlessly into horizon sky color
+        vec3 horizCol = mix(vec3(0.018, 0.032, 0.062), vec3(0.024, 0.048, 0.098), uAboveClouds);
+        col = mix(col, horizCol, smoothstep(1150.0, 2650.0, dist));
+
+        float alpha = edgeAlpha * mix(0.95, 0.86, 1.0 - pierceFade) * smoothstep(0.16, 0.42, ridge + 0.14);
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(max(col, 0.0), clamp(alpha, 0.0, 0.96));
+      }
+    `
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(-150, 224, -650);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+const cloudCanopy = createCloudSeaCanopy();
+scene.add(cloudCanopy);
+
+// B. 135 Optimized Volumetric-Looking 3D Storm Cloud Puff Clusters (y = 132m -> 244m)
+// Low pixel overdraw for locked 60 FPS during cloud punch-through while preserving massive 3D parallax!
+const CLOUD_PUFF_COUNT = 135;
+function createVolumetricStormClouds() {
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const instGeo = new THREE.InstancedBufferGeometry();
+  instGeo.index = quad.index;
+  instGeo.attributes.position = quad.attributes.position;
+  instGeo.attributes.uv = quad.attributes.uv;
+
+  const offsets = new Float32Array(CLOUD_PUFF_COUNT * 3);
+  const scales = new Float32Array(CLOUD_PUFF_COUNT);
+  const rots = new Float32Array(CLOUD_PUFF_COUNT);
+  const heights = new Float32Array(CLOUD_PUFF_COUNT);
+
+  const r = seededRandom(88412);
+  for (let i = 0; i < CLOUD_PUFF_COUNT; i++) {
+    let cx, cy, cz, sc;
+    if (i < 75) {
+      // Dramatic climb tunnel corridor where jet climbs from z=-360..-1080, x=-40..-340
+      const f = i / 75;
+      const corridorX = lerp(-40, -340, f) + (r() - 0.5) * 320;
+      const corridorZ = lerp(-360, -1080, f) + (r() - 0.5) * 340;
+      cx = corridorX;
+      cy = CLOUD_BOTTOM_Y + r() * (CLOUD_TOP_Y - CLOUD_BOTTOM_Y);
+      cz = corridorZ;
+      sc = 68 + r() * 88;
+    } else {
+      // Wide storm cloud deck overhead above carrier and surrounding horizon
+      cx = (r() - 0.5) * 2400 - 150;
+      cy = CLOUD_BOTTOM_Y + 8 + r() * (CLOUD_TOP_Y - CLOUD_BOTTOM_Y);
+      cz = (r() - 0.5) * 2400 - 520;
+      sc = 110 + r() * 145;
+    }
+    offsets[i * 3 + 0] = cx;
+    offsets[i * 3 + 1] = cy;
+    offsets[i * 3 + 2] = cz;
+    scales[i] = sc;
+    rots[i] = r() * Math.PI * 2;
+    heights[i] = (cy - CLOUD_BOTTOM_Y) / (CLOUD_TOP_Y - CLOUD_BOTTOM_Y);
+  }
+
+  instGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+  instGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(scales, 1));
+  instGeo.setAttribute('aRot', new THREE.InstancedBufferAttribute(rots, 1));
+  instGeo.setAttribute('aHeight', new THREE.InstancedBufferAttribute(heights, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uMap: { value: cloudPuffTex },
+      uTime: cloudDeckUniforms.uTime,
+      uLightning: cloudDeckUniforms.uLightning,
+      uLightningPos: cloudDeckUniforms.uLightningPos,
+      uAbPos: cloudDeckUniforms.uAbPos,
+      uAbIntensity: cloudDeckUniforms.uAbIntensity,
+      uAboveClouds: cloudDeckUniforms.uAboveClouds
+    },
+    vertexShader: /* glsl */`
+      attribute vec3 aOffset;
+      attribute float aScale;
+      attribute float aRot;
+      attribute float aHeight;
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vHeight;
+      varying vec3 vWorldPos;
+      varying float vNearFade;
+      void main() {
+        vUv = uv;
+        vHeight = aHeight;
+        float c = cos(aRot + uTime * 0.02);
+        float s = sin(aRot + uTime * 0.02);
+        vec2 rp = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * aScale;
+        vec3 camR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vec3 drift = vec3(uTime * 3.5, 0.0, uTime * 1.8);
+        vec3 center = aOffset + drift;
+        vec3 wPos = center + camR * rp.x + camU * rp.y;
+        vWorldPos = wPos;
+        float dist = length(center - cameraPosition);
+        // Smooth dissolve as camera pierces right through a cloud puff (no hard clipping pops!)
+        vNearFade = smoothstep(8.0, 48.0, dist) * smoothstep(2300.0, 1250.0, dist);
+        gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uMap;
+      uniform float uLightning;
+      uniform vec3 uLightningPos;
+      uniform vec3 uAbPos;
+      uniform float uAbIntensity;
+      uniform float uAboveClouds;
+      varying vec2 vUv;
+      varying float vHeight;
+      varying vec3 vWorldPos;
+      varying float vNearFade;
+      void main() {
+        vec4 tex = texture2D(uMap, vUv);
+        float a = tex.a * vNearFade * 0.52;
+        if (a < 0.008) discard;
+
+        // Vertical self-shadowing: darker ominous storm bellies at bottom, silver moonlit crowns at top!
+        float topGrad = smoothstep(0.15, 0.92, vUv.y * 0.45 + vHeight * 0.72);
+        vec3 darkBelly = vec3(0.012, 0.022, 0.044);
+        vec3 moonCrown = mix(vec3(0.055, 0.090, 0.165), vec3(0.24, 0.35, 0.56), uAboveClouds * 0.85 + 0.15);
+        vec3 col = mix(darkBelly, moonCrown, topGrad);
+
+        // Internal storm lightning illumination!
+        if (uLightning > 0.01) {
+          float ld = length(vWorldPos - uLightningPos);
+          float glow = exp(-ld * 0.0032) * 1.65 + 0.22;
+          col += vec3(0.42, 0.64, 0.98) * uLightning * glow;
+        }
+
+        // Fiery orange-blue afterburner scattering inside clouds during punch-through!
+        if (uAbIntensity > 0.01) {
+          float ad = length(vWorldPos - uAbPos);
+          col += vec3(0.88, 0.36, 0.10) * exp(-ad * 0.018) * uAbIntensity * 0.85;
+        }
+
+        gl_FragColor = vec4(max(col, 0.0), clamp(a, 0.0, 0.62));
+      }
+    `
+  });
+
+  const mesh = new THREE.Mesh(instGeo, mat);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+const volumetricClouds = createVolumetricStormClouds();
+scene.add(volumetricClouds);
+
+// C. Procedural Branching 3D Lightning Bolts
+function createLightningBoltMesh(startPos, endPos, seedVal) {
+  const r = seededRandom(seedVal);
+  const group = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xdcf0ff,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+
+  function addBranch(p0, p1, segs, radius, depth) {
+    const pts = [p0.clone()];
+    for (let i = 1; i < segs; i++) {
+      const f = i / segs;
+      const p = new THREE.Vector3().lerpVectors(p0, p1, f);
+      const jitter = (1 - Math.abs(f - 0.5) * 1.6) * p0.distanceTo(p1) * 0.085;
+      p.x += (r() - 0.5) * jitter;
+      p.y += (r() - 0.5) * jitter * 0.35;
+      p.z += (r() - 0.5) * jitter;
+      pts.push(p);
+    }
+    pts.push(p1.clone());
+
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const tubeGeo = new THREE.TubeGeometry(curve, segs * 2, radius, 5, false);
+    group.add(new THREE.Mesh(tubeGeo, mat));
+
+    if (depth > 0) {
+      for (let b = 0; b < 2; b++) {
+        const idx = Math.floor(2 + r() * (segs - 3));
+        const bp0 = pts[idx];
+        const bp1 = bp0.clone().add(new THREE.Vector3(
+          (r() - 0.5) * 110,
+          -45 - r() * 75,
+          (r() - 0.5) * 110
+        ));
+        addBranch(bp0, bp1, 6, radius * 0.52, depth - 1);
+      }
+    }
+  }
+
+  addBranch(startPos, endPos, 14, 1.35, 1);
+  return { group, mat };
+}
+
+const lightningEvents = [
+  // Distant horizon bolt during Act I deck sweep (illuminating huge waves!)
+  { t0: 2.05, dur: 0.58, pos: new THREE.Vector3(-340, 175, -560), bolt: createLightningBoltMesh(new THREE.Vector3(-340, 210, -560), new THREE.Vector3(-310, 0, -540), 101) },
+  { t0: 4.10, dur: 0.48, pos: new THREE.Vector3(280, 185, -620), bolt: createLightningBoltMesh(new THREE.Vector3(280, 215, -620), new THREE.Vector3(250, 0, -595), 202) },
+  // Storm flash during Act II afterburner spool-up
+  { t0: 7.45, dur: 0.52, pos: new THREE.Vector3(-290, 180, -490), bolt: createLightningBoltMesh(new THREE.Vector3(-290, 210, -490), new THREE.Vector3(-330, 0, -510), 303) },
+  // Act III flash as jet banks over ocean
+  { t0: 12.15, dur: 0.50, pos: new THREE.Vector3(-420, 190, -820), bolt: createLightningBoltMesh(new THREE.Vector3(-420, 215, -820), new THREE.Vector3(-395, 0, -790), 404) },
+  // Act IV dramatic twin cloud-to-cloud bolts right as jet punches through storm clouds!
+  { t0: 14.75, dur: 0.62, pos: new THREE.Vector3(-240, 195, -720), bolt: createLightningBoltMesh(new THREE.Vector3(-260, 235, -700), new THREE.Vector3(-190, 115, -760), 505) },
+  { t0: 15.85, dur: 0.46, pos: new THREE.Vector3(-120, 215, -940), bolt: createLightningBoltMesh(new THREE.Vector3(-145, 240, -910), new THREE.Vector3(-60, 130, -980), 606) },
+  // Subtle muffled glow beneath cloud sea at 18.2s
+  { t0: 18.15, dur: 0.42, pos: new THREE.Vector3(-380, 180, -1120), bolt: createLightningBoltMesh(new THREE.Vector3(-380, 200, -1120), new THREE.Vector3(-360, 100, -1100), 707) }
+];
+lightningEvents.forEach(ev => scene.add(ev.bolt.group));
+
+function evaluateLightning(t) {
+  let maxFlash = 0;
+  let activePos = lightningEvents[0].pos;
+  for (const ev of lightningEvents) {
+    const dt = t - ev.t0;
+    if (dt >= 0 && dt <= ev.dur) {
+      const u = dt / ev.dur;
+      // Realistic double-strike flicker envelope
+      const pulse1 = Math.exp(-Math.pow((u - 0.14) / 0.10, 2));
+      const pulse2 = 0.85 * Math.exp(-Math.pow((u - 0.46) / 0.16, 2));
+      const flicker = 0.78 + 0.22 * Math.sin(dt * 115.0);
+      const val = clamp((pulse1 + pulse2) * flicker, 0, 1.25);
+      ev.bolt.mat.opacity = clamp(val * 1.15, 0, 1.0);
+      if (val > maxFlash) {
+        maxFlash = val;
+        activePos = ev.pos;
+      }
+    } else {
+      ev.bolt.mat.opacity = 0;
+    }
+  }
+  return { intensity: maxFlash, pos: activePos };
+}
+
+// ============================================================================
+// 13. PHYSICS-DRIVEN FLIGHT TRAJECTORY (PRE-BAKED C2 CONTINUOUS RK4 TABLE)
+// ============================================================================
+function getCarrierMotion(t) {
+  // Heavy storm sea swell motion on massive 100,000-ton supercarrier (slow, weighty, realistic)
+  const heave = Math.sin(t * 0.65) * 0.62 + Math.cos(t * 0.42 + 0.8) * 0.34;
+  const pitch = Math.sin(t * 0.52 + 0.4) * 0.0135; // ~0.77 deg
+  const roll = Math.sin(t * 0.45 + 1.2) * 0.021;   // ~1.2 deg
+  return { heave, pitch, roll };
+}
+
+// Pre-bake airborne flight path starting seamlessly from bow exit (t = LAUNCH_EXIT_T = 11.1s)
+const AIR_DT = 0.015;
+const AIR_STEPS = Math.ceil((LOOP_DURATION - LAUNCH_EXIT_T + 0.5) / AIR_DT);
+const airTrajectory = [];
+
+function bakeAirborneTrajectory() {
+  // Exact bow exit state matching carrier transform at LAUNCH_EXIT_T
+  const cm = getCarrierMotion(LAUNCH_EXIT_T);
+  const cMat = new THREE.Matrix4().compose(
+    new THREE.Vector3(0, cm.heave, 0),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(cm.pitch, 0, cm.roll, 'YXZ')),
+    new THREE.Vector3(1, 1, 1)
+  );
+  const exitLocal = new THREE.Vector3(CAT_X, DECK_Y + JET_GEAR_HEIGHT, BOW_EDGE_Z);
+  const pos = exitLocal.clone().applyMatrix4(cMat);
+
+  let yaw = 0.0; // facing -Z (0 rad)
+  let pitch = 0.03; // slight nose-up rotation leaving bow
+  let roll = 0.0;
+  let speed = 100.3; // m/s (~195 kts catapult exit speed)
+
+  for (let i = 0; i <= AIR_STEPS; i++) {
+    const ta = i * AIR_DT; // airborne seconds since 11.1s
+
+    // Speed accelerates smoothly under full twin afterburners
+    speed = 100.3 + 56.0 * smoothstep(0.0, 3.0, ta) + 52.0 * smoothstep(3.0, 8.9, ta);
+
+    // Realistic pitch profile: brief bow-exit dip -> sweeping climb over waves -> steep cloud punch-through -> graceful sky cruise
+    const bowSink = -0.055 * Math.sin(clamp(ta / 0.65, 0, 1) * Math.PI);
+    const waveClimb = 0.23 * smootherstep(0.5, 2.8, ta);          // ~+13 deg
+    const cloudPunch = 0.42 * smootherstep(2.6, 5.1, ta);         // steepens to ~+37 deg!
+    const topEase = -0.18 * smootherstep(5.8, 8.4, ta);           // eases to ~+26 deg above clouds
+    pitch = 0.03 + bowSink + waveClimb + cloudPunch + topEase;
+
+    // Coordinated bank & clearing turn over ocean, then roll back through storm clouds, then heroic moonlit bank
+    const bank1 = -0.62 * Math.sin(clamp((ta - 0.35) / 2.95, 0, 1) * Math.PI); // -35.5 deg port clearing bank over waves
+    const bank2 = 0.32 * Math.sin(clamp((ta - 3.05) / 2.45, 0, 1) * Math.PI);  // +18 deg starboard climb through clouds
+    const bank3 = -0.46 * smootherstep(5.6, 7.6, ta) * (1.0 - 0.35 * smootherstep(7.8, 8.9, ta)); // graceful moonlit roll
+    roll = bank1 + bank2 + bank3;
+
+    // Coordinated aerodynamic yaw rate from roll angle
+    const yawRate = -Math.sin(roll) * 0.22;
+    yaw += yawRate * AIR_DT;
+
+    // Forward flight direction vector
+    const fwd = new THREE.Vector3(
+      -Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      -Math.cos(yaw) * Math.cos(pitch)
+    ).normalize();
+
+    airTrajectory.push({
+      ta,
+      pos: pos.clone(),
+      fwd: fwd.clone(),
+      yaw,
+      pitch,
+      roll,
+      speed
+    });
+
+    pos.addScaledVector(fwd, speed * AIR_DT);
+  }
+}
+bakeAirborneTrajectory();
+
+function sampleAirborne(ta) {
+  const fIdx = clamp(ta / AIR_DT, 0, AIR_STEPS - 1);
+  const i0 = Math.floor(fIdx);
+  const i1 = Math.min(i0 + 1, AIR_STEPS);
+  const a = fIdx - i0;
+  const s0 = airTrajectory[i0];
+  const s1 = airTrajectory[i1];
+  return {
+    pos: new THREE.Vector3().lerpVectors(s0.pos, s1.pos, a),
+    fwd: new THREE.Vector3().lerpVectors(s0.fwd, s1.fwd, a).normalize(),
+    yaw: lerp(s0.yaw, s1.yaw, a),
+    pitch: lerp(s0.pitch, s1.pitch, a),
+    roll: lerp(s0.roll, s1.roll, a),
+    speed: lerp(s0.speed, s1.speed, a)
+  };
+}
+
+// Unified Jet State Query for any time t in [0, 20]
+const _tmpMat4 = new THREE.Matrix4();
+const _tmpQuat = new THREE.Quaternion();
+const _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+function getJetState(t) {
+  // Throttle & Afterburner intensity schedule
+  let throttle = 0.15;
+  let abIntensity = 0.0;
+  if (t >= 5.0 && t < 9.0) {
+    const sp = smootherstep(5.0, 8.4, t);
+    throttle = 0.15 + 0.85 * sp;
+    // Dramatic afterburner ignition surge at t = 5.65s
+    const igniteKick = Math.exp(-Math.pow((t - 5.85) / 0.25, 2)) * 0.22;
+    abIntensity = clamp(smootherstep(5.55, 8.2, t) + igniteKick, 0, 1.12);
+  } else if (t >= 9.0) {
+    throttle = 1.0;
+    abIntensity = 1.0 - 0.12 * smootherstep(17.5, 20.0, t);
+  }
+
+  // Carrier deck transform
+  const cm = getCarrierMotion(t);
+  _tmpQuat.setFromEuler(_tmpEuler.set(cm.pitch, 0, cm.roll, 'YXZ'));
+  _tmpMat4.compose(new THREE.Vector3(0, cm.heave, 0), _tmpQuat, new THREE.Vector3(1, 1, 1));
+
+  if (t <= LAUNCH_EXIT_T) {
+    // On carrier flight deck (locked -> catapult firing stroke)
+    let localZ = JET_START_Z;
+    let speed = 0.0;
+    let localPitch = 0.0;
+    let squatY = 0.0;
+    let jitter = 0.0;
+
+    if (t >= 5.0 && t < LAUNCH_T0) {
+      // Holdback tension squat & high-frequency engine vibration!
+      const tension = smootherstep(5.5, 8.5, t);
+      squatY = -0.14 * tension;
+      localPitch = -0.026 * tension; // nose kneels slightly under thrust
+      jitter = tension;
+    } else if (t >= LAUNCH_T0) {
+      const u = clamp((t - LAUNCH_T0) / (LAUNCH_EXIT_T - LAUNCH_T0), 0, 1);
+      // C1 catapult stroke profile: s(u) = 108 * u^2 * (1.05 - 0.05*u) -> exit speed 100.3 m/s!
+      const strokeFrac = u * u * (1.05 - 0.05 * u);
+      const velFrac = 2.10 * u - 0.15 * u * u;
+      localZ = JET_START_Z - CAT_STROKE_DIST * strokeFrac;
+      speed = (CAT_STROKE_DIST / (LAUNCH_EXIT_T - LAUNCH_T0)) * velFrac;
+      // Nose springs up slightly on release, then rotates gently at bow lip
+      localPitch = 0.015 * smoothstep(0.0, 0.2, u) + 0.02 * smoothstep(0.75, 1.0, u);
+      jitter = 0.65 * (1.0 - 0.4 * u);
+    }
+
+    const pos = new THREE.Vector3(
+      CAT_X + (Math.sin(t * 73) * 0.014 * jitter),
+      DECK_Y + JET_GEAR_HEIGHT + squatY + (Math.cos(t * 89) * 0.012 * jitter),
+      localZ
+    ).applyMatrix4(_tmpMat4);
+
+    const jetQ = _tmpQuat.clone().multiply(
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(localPitch, 0, Math.sin(t * 62) * 0.004 * jitter, 'YXZ'))
+    );
+    return {
+      pos,
+      quat: jetQ,
+      speed,
+      throttle,
+      abIntensity,
+      onDeck: true,
+      localZ,
+      pitch: localPitch,
+      roll: 0,
+      yaw: 0
+    };
+  } else {
+    // Airborne C2 continuous flight trajectory
+    const ta = t - LAUNCH_EXIT_T;
+    const air = sampleAirborne(ta);
+    // Slight realistic Angle-of-Attack (+4.5 deg nose above flight vector during climb/bank)
+    const aoa = 0.055 + 0.04 * smoothstep(0.5, 4.5, ta);
+    const jetQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(air.pitch + aoa, air.yaw, air.roll, 'YXZ'));
+    return {
+      pos: air.pos,
+      quat: jetQ,
+      speed: air.speed,
+      throttle,
+      abIntensity,
+      onDeck: false,
+      localZ: BOW_EDGE_Z,
+      pitch: air.pitch,
+      roll: air.roll,
+      yaw: air.yaw
+    };
+  }
+}
+
+// ============================================================================
+// 14. CINEMATIC 20-SECOND AUTOMATIC CAMERA CHOREOGRAPHY
+// ============================================================================
+const _camPos = new THREE.Vector3();
+const _camLook = new THREE.Vector3();
+const _camPosA = new THREE.Vector3();
+const _camLookA = new THREE.Vector3();
+const _camPosB = new THREE.Vector3();
+const _camLookB = new THREE.Vector3();
+
+function computeCameraRig(t, jetState) {
+  let fov = 42;
+  let shakeAmp = 0.0;
+  let rollTilt = 0.0;
+
+  // Helper to get carrier-world position for deck-mounted shots
+  const cm = getCarrierMotion(t);
+  const deckQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(cm.pitch, 0, cm.roll, 'YXZ'));
+  const toDeckWorld = (x, y, z, out) => {
+    out.set(x, y, z).applyQuaternion(deckQ);
+    out.y += cm.heave;
+    return out;
+  };
+
+  if (t < 5.0) {
+    // ACT I (0-5s): Wide low cinematic crane sweep across rain-slicked flight deck
+    // Frames entire crouched stealth fighter, rising JBD, billowing steam, blinking lights, island radar & lightning-lit waves
+    const u = smootherstep(0.0, 5.0, t);
+    const angle = lerp(-0.76, 0.54, u);
+    const rad = lerp(38.0, 26.5, u);
+    const cx = CAT_X + Math.sin(angle) * rad;
+    const cz = JET_START_Z - Math.cos(angle) * rad * 0.90;
+    const cy = DECK_Y + lerp(2.15, 3.65, u) + Math.sin(t * 0.9) * 0.14;
+
+    toDeckWorld(cx, cy, cz, _camPos);
+    toDeckWorld(
+      lerp(CAT_X + 3.2, CAT_X + 0.2, u),
+      DECK_Y + lerp(3.8, 2.7, u),
+      lerp(JET_START_Z + 5.0, JET_START_Z + 3.5, u),
+      _camLook
+    );
+    fov = lerp(42, 41, u);
+    shakeAmp = 0.012;
+  } else if (t < 9.0) {
+    // ACT II (5-9s): Iconic low 3/4 starboard-aft hero shot framing full stealth fuselage, blazing 11.5m blue-orange shock diamonds & raised JBD!
+    const u = smootherstep(5.0, 9.0, t);
+    const cx = lerp(CAT_X + 19.5, CAT_X + 22.5, u) + Math.sin(u * Math.PI) * 3.5;
+    const cy = DECK_Y + lerp(3.6, 2.55, smootherstep(0.0, 0.45, u)) + 0.9 * smootherstep(0.65, 1.0, u);
+    const cz = lerp(JET_START_Z - 12.0, JET_START_Z + 18.5, smootherstep(0.0, 0.62, u)) - 11.0 * smootherstep(0.62, 1.0, u);
+
+    toDeckWorld(cx, cy, cz, _camPos);
+    toDeckWorld(
+      CAT_X,
+      DECK_Y + 2.35,
+      JET_START_Z + lerp(3.0, 6.2, Math.sin(u * Math.PI)),
+      _camLook
+    );
+    fov = lerp(41, 46, u);
+    shakeAmp = 0.02 + 0.28 * smootherstep(5.4, 8.7, t);
+    rollTilt = -0.032 * smootherstep(5.5, 8.5, t);
+  } else if (t < 11.2) {
+    // ACT III-A (9-11.2s): Low deck-edge tracking camera clean of steam cloud, whipping past as jet tears off the bow!
+    const u = clamp((t - 9.0) / 2.2, 0, 1);
+    const trackZ = lerp(JET_START_Z - 16, BOW_EDGE_Z - 14, smootherstep(0.16, 1.0, u));
+    const trackX = lerp(CAT_X + 18.0, CAT_X + 17.5, u);
+    const trackY = DECK_Y + lerp(3.3, 4.6, u);
+    toDeckWorld(trackX, trackY, trackZ, _camPosA);
+    _camLookA.copy(jetState.pos).add(new THREE.Vector3(0, 0.3, -1.5));
+
+    // Blend smoothly into airborne close chase right at bow liftoff (10.45 -> 11.2s)
+    const blend = smootherstep(10.45, 11.2, t);
+    const backDir = new THREE.Vector3(0, 0, 1).applyQuaternion(jetState.quat);
+    const rightDir = new THREE.Vector3(1, 0, 0).applyQuaternion(jetState.quat);
+    const upDir = new THREE.Vector3(0, 1, 0).applyQuaternion(jetState.quat);
+    _camPosB.copy(jetState.pos)
+      .addScaledVector(backDir, 22.0)
+      .addScaledVector(rightDir, 10.5)
+      .addScaledVector(upDir, 3.6);
+    _camLookB.copy(jetState.pos).addScaledVector(backDir, -4.0);
+
+    _camPos.lerpVectors(_camPosA, _camPosB, blend);
+    _camLook.lerpVectors(_camLookA, _camLookB, blend);
+    fov = lerp(45, 49, u);
+    shakeAmp = lerp(0.32, 0.14, u);
+  } else if (t < 14.0) {
+    // ACT III-B (11.2-14.0s): Thrilling low ocean chase as jet banks over churning afterburner-lit waves!
+    const u = smootherstep(11.2, 14.0, t);
+    const backDir = new THREE.Vector3(0, 0, 1).applyQuaternion(jetState.quat);
+    const rightDir = new THREE.Vector3(1, 0, 0).applyQuaternion(jetState.quat);
+    const upDir = new THREE.Vector3(0, 1, 0).applyQuaternion(jetState.quat);
+
+    const backDist = lerp(22.0, 24.5, u);
+    const sideOff = lerp(10.5, -6.5, u);
+    const upOff = lerp(3.6, 5.4, u);
+
+    _camPos.copy(jetState.pos)
+      .addScaledVector(backDir, backDist)
+      .addScaledVector(rightDir, sideOff)
+      .addScaledVector(upDir, upOff);
+    _camPos.y = Math.max(_camPos.y, 13.0);
+
+    _camLook.copy(jetState.pos)
+      .addScaledVector(backDir, -6.0)
+      .add(new THREE.Vector3(0, lerp(-2.4, 0.2, u), 0));
+    fov = lerp(49, 51, u);
+    shakeAmp = 0.10;
+    rollTilt = jetState.roll * 0.26;
+  } else {
+    // ACT IV (14-20s): Storm cloud punch-through -> Majestic moonlit starfield & silver cloud-sea hero framing!
+    const u = clamp((t - 14.0) / 6.0, 0, 1);
+    const backDir = new THREE.Vector3(0, 0, 1).applyQuaternion(jetState.quat);
+    const rightDir = new THREE.Vector3(1, 0, 0).applyQuaternion(jetState.quat);
+    const upDir = new THREE.Vector3(0, 1, 0).applyQuaternion(jetState.quat);
+
+    // Above clouds: swing to starboard-aft slightly below/level so camera looks slightly UPWARD past jet toward radiant moon + stars AND shows cloud sea below!
+    const breakout = smootherstep(16.2, 19.5, t);
+    const backDist = lerp(24.5, 22.0, breakout) + Math.sin(u * Math.PI) * 3.5;
+    const sideOff = lerp(-6.5, 13.5, smootherstep(14.5, 19.4, t));
+    const upOff = lerp(5.4, -1.6, breakout);
+
+    _camPos.copy(jetState.pos)
+      .addScaledVector(backDir, backDist)
+      .addScaledVector(rightDir, sideOff)
+      .addScaledVector(upDir, upOff);
+
+    _camLook.copy(jetState.pos)
+      .addScaledVector(backDir, lerp(-6.0, -10.0, breakout))
+      .add(new THREE.Vector3(0, lerp(0.5, 3.8, breakout), 0));
+
+    fov = lerp(51, 45, breakout);
+    const cloudTurb = Math.sin(clamp((t - 14.2) / 2.4, 0, 1) * Math.PI);
+    shakeAmp = 0.035 + 0.16 * cloudTurb - 0.028 * breakout;
+    rollTilt = jetState.roll * lerp(0.24, 0.08, breakout);
+  }
+
+  // Apply layered organic handheld / acoustic camera shake
+  if (shakeAmp > 0.001) {
+    const sx = (Math.sin(t * 47.3) * 0.5 + Math.cos(t * 83.1) * 0.35 + Math.sin(t * 17.7) * 0.4) * shakeAmp;
+    const sy = (Math.cos(t * 53.7) * 0.5 + Math.sin(t * 91.4) * 0.35 + Math.cos(t * 19.3) * 0.4) * shakeAmp;
+    const sz = (Math.sin(t * 39.1) * 0.4) * shakeAmp;
+    _camPos.x += sx;
+    _camPos.y += sy;
+    _camPos.z += sz;
+    _camLook.x += sx * 0.35;
+    _camLook.y += sy * 0.35;
+  }
+
+  camera.position.copy(_camPos);
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+  camera.lookAt(_camLook);
+  if (Math.abs(rollTilt) > 0.0005) {
+    camera.rotateZ(rollTilt);
+  }
+}
+
+// ============================================================================
+// 15. PARTICLE SIMULATION UPDATE (STEAM, BOW SPRAY & EXHAUST SPARKS)
+// ============================================================================
+function resetParticles() {
+  const r = seededRandom(12345);
+  for (let i = 0; i < STEAM_COUNT; i++) {
+    const p = steamSys.particles[i];
+    p.age = r() * p.life;
+    if (p.kind === 'track') {
+      p.x = CAT_X + (r() - 0.5) * 3.5;
+      p.y = DECK_Y + 0.3 + r() * 1.4;
+      p.z = -144 + r() * 116;
+      p.vx = (r() - 0.5) * 1.6 - 2.0;
+      p.vy = 1.2 + r() * 1.4;
+      p.vz = 1.5 + r() * 2.5;
+    } else {
+      p.x = (r() - 0.5) * 32;
+      p.y = 4.5 + r() * 8.0;
+      p.z = -152 - r() * 18;
+      p.vx = (r() - 0.5) * 6;
+      p.vy = 2.5 + r() * 4.5;
+      p.vz = 5.0 + r() * 6;
+    }
+  }
+  for (let i = 0; i < SPARK_COUNT; i++) {
+    sparkSys.states[i].y = -500;
+    sparkSys.states[i].age = sparkSys.states[i].life;
+  }
+}
+resetParticles();
+
+const _exhaustWorld = new THREE.Vector3();
+const _exhaustBack = new THREE.Vector3();
+
+function updateParticles(dt, t, jetState) {
+  const abOnDeck = jetState.onDeck ? jetState.abIntensity : 0.0;
+  const isFiring = t >= LAUNCH_T0 && t <= LAUNCH_EXIT_T + 1.2;
+
+  // --- Update Steam & Bow Ocean Spray ---
+  const cm = getCarrierMotion(t);
+  const steamVis = 1.0 - smoothstep(13.2, 15.2, t);
+  steamUniforms.uVisibility.value = steamVis;
+
+  if (steamVis > 0.01) {
+    for (let i = 0; i < STEAM_COUNT; i++) {
+      const p = steamSys.particles[i];
+      p.age += dt;
+      if (p.age >= p.life) {
+        p.age = 0;
+        if (p.kind === 'track') {
+          if (isFiring && i % 2 === 0) {
+            // Intense pressurized steam jet shooting right out of the catapult track behind the shuttle!
+            const trailZ = clamp(jetState.localZ + 4.0 + Math.random() * 22.0, BOW_EDGE_Z, JET_START_Z + 12);
+            p.x = CAT_X + (Math.random() - 0.5) * 2.4;
+            p.y = DECK_Y + 0.35;
+            p.z = trailZ;
+            p.vx = (Math.random() - 0.5) * 7.5 - 3.5;
+            p.vy = 3.5 + Math.random() * 5.2;
+            p.vz = 14.0 + Math.random() * 18.0;
+            p.life = 1.4 + Math.random() * 1.4;
+            p.size = 3.0 + Math.random() * 3.8;
+          } else {
+            // Ambient pressurized steam curling continuously out of catapult slot
+            p.x = CAT_X + (Math.random() - 0.5) * 2.2;
+            p.y = DECK_Y + 0.25;
+            p.z = (abOnDeck > 0.25 && i % 3 === 0)
+              ? (JET_START_Z + 5.0 + Math.random() * 12.0) // swirling blast steam near JBD
+              : (-145 + Math.random() * 116);
+            p.vx = -2.2 + (Math.random() - 0.5) * 2.6;
+            p.vy = 1.1 + Math.random() * 1.5;
+            p.vz = 1.6 + Math.random() * 3.2;
+            p.life = 1.9 + Math.random() * 2.0;
+            p.size = 2.2 + Math.random() * 3.2;
+          }
+        } else {
+          // Ocean bow spray mist tossed up by huge storm swells crashing into the bow
+          p.x = (Math.random() - 0.5) * 44;
+          p.y = 3.0 + Math.random() * 4.5;
+          p.z = -154 - Math.random() * 18;
+          p.vx = (Math.random() - 0.5) * 8.0 - 4.0;
+          p.vy = 4.2 + Math.random() * 5.5;
+          p.vz = 7.0 + Math.random() * 9.0;
+          p.life = 2.2 + Math.random() * 1.8;
+          p.size = 6.5 + Math.random() * 9.0;
+        }
+      }
+
+      // Violent jet-wash & JBD upward deflection physics on steam!
+      if (p.kind === 'track' && abOnDeck > 0.1) {
+        const dz = p.z - (JET_START_Z + 6.5);
+        const dx = p.x - CAT_X;
+        if (dz > -4 && dz < 34 && Math.abs(dx) < 12) {
+          p.vz += 44.0 * abOnDeck * dt;
+          p.vx += Math.sign(dx || 1) * 9.0 * abOnDeck * dt;
+          // Hit raised Jet Blast Deflector at z ~ JET_START_Z + 14.5 -> deflect sharply UPWARD!
+          if (p.z > JET_START_Z + 12.0 && p.z < JET_START_Z + 22.0) {
+            p.vy += 42.0 * abOnDeck * dt;
+            p.vz *= (1.0 - 1.4 * dt);
+          }
+        }
+      }
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vx *= (1.0 - 0.5 * dt);
+      p.vz *= (1.0 - 0.35 * dt);
+      p.rot += p.rotSpeed * dt;
+
+      const u = clamp(p.age / p.life, 0, 1);
+      const scaleGrow = p.size * (0.55 + u * 1.85);
+      const alpha = Math.sin(u * Math.PI) * (p.kind === 'track' ? 0.36 : 0.24) * (1.0 + abOnDeck * 0.35);
+
+      steamSys.offsets[i * 3 + 0] = p.x;
+      steamSys.offsets[i * 3 + 1] = p.y + (p.kind === 'track' ? cm.heave : 0);
+      steamSys.offsets[i * 3 + 2] = p.z;
+      steamSys.scales[i] = scaleGrow;
+      steamSys.alphas[i] = alpha;
+      steamSys.rots[i] = p.rot;
+    }
+    steamSys.instGeo.attributes.aOffset.needsUpdate = true;
+    steamSys.instGeo.attributes.aScale.needsUpdate = true;
+    steamSys.instGeo.attributes.aAlpha.needsUpdate = true;
+    steamSys.instGeo.attributes.aRot.needsUpdate = true;
+  }
+
+  // --- Update Afterburner Sparks & Glowing Embers ---
+  _exhaustBack.set(0, 0, 1).applyQuaternion(jetState.quat);
+  _exhaustWorld.copy(jetState.pos).addScaledVector(_exhaustBack, 7.6);
+
+  const spawnRate = jetState.abIntensity > 0.2 ? (jetState.onDeck ? 1.0 : 0.45) : 0.0;
+  for (let i = 0; i < SPARK_COUNT; i++) {
+    const s = sparkSys.states[i];
+    s.age += dt;
+    if (s.age >= s.life) {
+      if (spawnRate > 0 && Math.random() < spawnRate) {
+        s.age = 0;
+        s.life = 0.24 + Math.random() * 0.48;
+        const side = (Math.random() < 0.5 ? -0.92 : 0.92) + (Math.random() - 0.5) * 0.35;
+        s.x = _exhaustWorld.x + side;
+        s.y = _exhaustWorld.y + (Math.random() - 0.5) * 0.45;
+        s.z = _exhaustWorld.z + (Math.random() - 0.5) * 0.8;
+        const spd = 42.0 + Math.random() * 38.0;
+        s.vx = _exhaustBack.x * spd + (Math.random() - 0.5) * 8.5;
+        s.vy = _exhaustBack.y * spd + (Math.random() - 0.5) * 5.0;
+        s.vz = _exhaustBack.z * spd + (Math.random() - 0.5) * 8.5;
+      } else {
+        s.y = -500;
+      }
+    }
+    if (s.y > -100) {
+      // Deflect violently upward off the raised JBD while on deck!
+      if (jetState.onDeck && s.z > JET_START_Z + 14.0 && s.z < JET_START_Z + 21.0 && s.y < DECK_Y + 5.5) {
+        s.vy = Math.abs(s.vz) * 0.82 + 12.0;
+        s.vz *= 0.42;
+        s.vx += (Math.random() - 0.5) * 14.0;
+      }
+      s.vy -= 9.8 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.z += s.vz * dt;
+    }
+
+    const u = clamp(s.age / s.life, 0, 1);
+    const bright = (1.0 - u) * (s.y > -100 ? 1.0 : 0.0);
+    sparkSys.pos[i * 3 + 0] = s.x;
+    sparkSys.pos[i * 3 + 1] = s.y;
+    sparkSys.pos[i * 3 + 2] = s.z;
+    sparkSys.col[i * 3 + 0] = 1.0 * bright;
+    sparkSys.col[i * 3 + 1] = lerp(0.82, 0.25, u) * bright;
+    sparkSys.col[i * 3 + 2] = lerp(0.45, 0.05, u) * bright;
+    sparkSys.sz[i] = (1.0 - u * 0.65) * 3.8 * bright;
+  }
+  sparkSys.geo.attributes.position.needsUpdate = true;
+  sparkSys.geo.attributes.aCol.needsUpdate = true;
+  sparkSys.geo.attributes.aSize.needsUpdate = true;
+}
+
+// ============================================================================
+// 16. HUD & KEYBOARD CONTROLS (R = RESTART, H = HIDE ALL TEXT)
+// ============================================================================
+const hudEl = document.getElementById('hud');
+const fadeEl = document.getElementById('fade-curtain');
+const phaseTextEl = document.getElementById('phase-text');
+const phaseDotEl = document.getElementById('phase-dot');
+const actCaptionEl = document.getElementById('act-caption');
+const timelineFillEl = document.getElementById('timeline-fill');
+const valTimeEl = document.getElementById('val-time');
+const valIasEl = document.getElementById('val-ias');
+const valAltEl = document.getElementById('val-alt');
+const valThrEl = document.getElementById('val-thr');
+const valFpsEl = document.getElementById('val-fps');
+
+let elapsed = 0.0;
+let hudHidden = false;
+let fpsFrames = 0;
+let fpsAccum = 0;
+
+function restartSequence() {
+  elapsed = 0.0;
+  resetParticles();
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === 'r') {
+    restartSequence();
+  } else if (k === 'h') {
+    hudHidden = !hudHidden;
+    hudEl.classList.toggle('hidden', hudHidden);
+  }
+});
+
+window.addEventListener('resize', () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const dpr = getTargetDPR();
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h);
+  composer.setPixelRatio(dpr);
+  composer.setSize(w, h);
+  bloomPass.setSize(Math.floor(w / 2), Math.floor(h / 2));
+});
+
+// ============================================================================
+// 17. MAIN ANIMATION LOOP (TARGET 60 FPS @ 1920x1080)
+// ============================================================================
+let lastTime = performance.now();
+const _projVec = new THREE.Vector3();
+const _abWorldPos = new THREE.Vector3();
+const _backVec = new THREE.Vector3();
+const _tmpCol = new THREE.Color();
+
+function updateScene(t, dt) {
+  // 1. Carrier Storm Swell Pitch/Roll/Heave
+  const cm = getCarrierMotion(t);
+  carrierGroup.position.y = cm.heave;
+  carrierGroup.rotation.set(cm.pitch, 0, cm.roll, 'YXZ');
+
+  // 2. Carrier Island Spinning Radars
+  carrier.radarPrimary.rotation.y = t * 1.95;
+  carrier.radarSecondary.rotation.y = -t * 3.85;
+
+  // 3. Jet Blast Deflector (JBD) Raising Hydraulically (0.6s -> 4.3s), lowering subtly after launch (13s+)
+  const jbdOpen = smootherstep(0.6, 4.25, t) * (1.0 - smootherstep(13.0, 16.5, t));
+  const jbdAngle = jbdOpen * 0.84; // 48 deg tilt
+  carrier.jbdPanelGroup.rotation.x = jbdAngle;
+  for (const strut of carrier.jbdStruts) {
+    strut.scale.y = 0.25 + 0.85 * jbdOpen;
+    strut.position.y = 1.65 * jbdOpen;
+    strut.rotation.x = -0.35 * jbdOpen;
+  }
+
+  // 4. Blinking Deck & Mast Lights
+  for (let i = 0; i < carrier.deckLightsData.length; i++) {
+    const d = carrier.deckLightsData[i];
+    const pulse = d.blink ? (0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * 5.2 + d.phase), 3.0)) : 0.85;
+    _tmpCol.setHex(d.color).multiplyScalar((d.big ? 3.8 : 2.3) * pulse);
+    carrier.deckLightInstances.setColorAt(i, _tmpCol);
+  }
+  carrier.deckLightInstances.instanceColor.needsUpdate = true;
+
+  // 5. Evaluate Fighter Jet Kinematics & Articulated Parts
+  const jetState = getJetState(t);
+  heroJet.root.position.copy(jetState.pos);
+  heroJet.root.quaternion.copy(jetState.quat);
+
+  // Catapult shuttle follows jet nose gear during launch stroke
+  carrier.shuttleGroup.position.z = jetState.onDeck
+    ? (jetState.localZ - 6.8)
+    : BOW_EDGE_Z - 1.5;
+
+  // Animated Flaperons & Horizontal Stabilators
+  const flapDeploy = smootherstep(1.8, 3.4, t) * (1.0 - smootherstep(12.2, 14.5, t));
+  for (const f of heroJet.flaperons) {
+    f.pivot.rotation.x = flapDeploy * 0.28 + jetState.roll * f.side * 0.35;
+  }
+  for (const s of heroJet.tailPivots) {
+    s.pivot.rotation.x = -jetState.pitch * 0.32 + jetState.roll * s.side * 0.25;
+  }
+
+  // Articulated Exhaust Nozzle Petals (constrict tightly at military power, open slightly for full AB) & Incandescent Flameholders
+  const petalAngle = lerp(-0.18, 0.04, jetState.throttle);
+  for (const petals of heroJet.nozzlePetals) {
+    for (const p of petals) {
+      p.rotation.x = petalAngle;
+    }
+  }
+  const fhGlow = 0.25 + jetState.throttle * 0.9 + jetState.abIntensity * 1.4;
+  for (const fm of heroJet.flameholders) {
+    fm.color.setRGB(
+      Math.min(1.6, 0.45 * fhGlow + jetState.abIntensity * 0.9),
+      Math.min(1.3, 0.16 * fhGlow + jetState.abIntensity * 0.65),
+      Math.min(1.5, 0.05 * fhGlow + jetState.abIntensity * 1.1)
+    );
+  }
+
+  // Retractable Naval Landing Gear (retracts cleanly between 11.4s and 13.4s!)
+  const gearRetract = smootherstep(11.4, 13.3, t);
+  heroJet.noseGearPivot.rotation.x = -gearRetract * 1.52;
+  heroJet.noseGearPivot.scale.setScalar(1.0 - gearRetract * 0.85);
+  heroJet.noseGearPivot.visible = gearRetract < 0.98;
+  for (const mg of heroJet.mainGearPivots) {
+    mg.pivot.rotation.z = mg.side * gearRetract * 1.48;
+    mg.pivot.scale.setScalar(1.0 - gearRetract * 0.85);
+    mg.pivot.visible = gearRetract < 0.98;
+  }
+
+  // Dorsal anti-collision strobe pulse
+  const strobeOn = Math.pow(0.5 + 0.5 * Math.sin(t * 7.5), 14.0);
+  heroJet.strobeMat.color.setRGB(1 + strobeOn * 4, 1 + strobeOn * 4, 1 + strobeOn * 4);
+
+  // Dynamic Wingtip & LEX Vapor Vortices (intense during catapult launch, low humid bank & cloud entry!)
+  if (heroJet.vortexMat) {
+    const speedFactor = smoothstep(55, 115, jetState.speed);
+    const humidFactor = 1.0 - smootherstep(16.6, 18.2, t);
+    heroJet.vortexMat.uniforms.uOpacity.value = speedFactor * humidFactor * (0.55 + Math.abs(jetState.roll) * 0.85);
+  }
+
+  // 6. Afterburner Plume Shader & Calibrated Dynamic Firelight (rich contrast, zero whiteout!)
+  abUniforms.uTime.value = t;
+  abUniforms.uIntensity.value = jetState.abIntensity;
+  const abFlicker = 0.92 + 0.08 * Math.sin(t * 92.0);
+
+  _backVec.set(0, 0, 1).applyQuaternion(jetState.quat);
+  _abWorldPos.copy(jetState.pos).addScaledVector(_backVec, 9.8);
+  abMainLight.position.copy(_abWorldPos);
+  abMainLight.intensity = jetState.abIntensity * 95 * abFlicker;
+  abCoreLight.position.copy(jetState.pos).addScaledVector(_backVec, 7.6);
+  abCoreLight.intensity = jetState.abIntensity * 42 * abFlicker;
+
+  // 7. Lightning Flashes & Atmospheric Altitude Transition (Storm -> Cloud Punch -> Moonlit Stars)
+  const lightning = evaluateLightning(t);
+
+  // Update Camera Rig (needs to run before rain/screen-space heat shimmer projection)
+  computeCameraRig(t, jetState);
+
+  // Re-evaluate altitude with exact updated camera position
+  const exactCamAlt = camera.position.y;
+  const exactAbove = smootherstep(CLOUD_TOP_Y - 24, CLOUD_TOP_Y + 30, exactCamAlt);
+  const exactInCloud = Math.sin(clamp((exactCamAlt - (CLOUD_BOTTOM_Y - 10)) / (CLOUD_TOP_Y - CLOUD_BOTTOM_Y + 22), 0, 1) * Math.PI);
+
+  // Sky, Stars, Moon & Fog Transitions
+  skyUniforms.uTime.value = t;
+  skyUniforms.uAboveClouds.value = exactAbove;
+  skyUniforms.uLightning.value = lightning.intensity * (1.0 - exactAbove * 0.72);
+
+  starUniforms.uTime.value = t;
+  starUniforms.uOpacity.value = smootherstep(0.14, 0.78, exactAbove);
+
+  // Fog thickens dramatically as jet & camera slice through storm clouds, then clears to crisp midnight air!
+  stormFog.density = lerp(0.00112, 0.00018, exactAbove) + exactInCloud * 0.0028;
+  const fR = lerp(0.015, 0.022, exactAbove) + lightning.intensity * 0.14 * (1.0 - exactAbove * 0.65);
+  const fG = lerp(0.026, 0.044, exactAbove) + lightning.intensity * 0.22 * (1.0 - exactAbove * 0.65);
+  const fB = lerp(0.052, 0.088, exactAbove) + lightning.intensity * 0.38 * (1.0 - exactAbove * 0.65);
+  stormFog.color.setRGB(fR, fG, fB);
+
+  // Dynamic Lighting Rig Adaptation (rich dark night shadows + crisp silver moonlight above clouds)
+  lightningDirLight.intensity = lightning.intensity * (exactAbove > 0.6 ? 0.9 : 3.4);
+  moonDirLight.intensity = lerp(0.72, 1.65, exactAbove);
+  hemiLight.intensity = lerp(0.32, 0.52, exactAbove) + lightning.intensity * 0.45;
+  renderer.shadowMap.autoUpdate = exactCamAlt < 110;
+
+  // Ocean, Cloud Deck, Wet Deck & Rain Shader Uniforms
+  oceanUniforms.uTime.value = t;
+  oceanUniforms.uLightning.value = lightning.intensity;
+  oceanUniforms.uAbPos.value.copy(_abWorldPos);
+  oceanUniforms.uAbIntensity.value = jetState.abIntensity;
+  oceanUniforms.uAboveClouds.value = exactAbove;
+
+  cloudDeckUniforms.uTime.value = t;
+  cloudDeckUniforms.uLightning.value = lightning.intensity;
+  cloudDeckUniforms.uLightningPos.value.copy(lightning.pos);
+  cloudDeckUniforms.uAbPos.value.copy(_abWorldPos);
+  cloudDeckUniforms.uAbIntensity.value = jetState.abIntensity;
+  cloudDeckUniforms.uAboveClouds.value = exactAbove;
+
+  wetDeckUniforms.uTime.value = t;
+  wetDeckUniforms.uRainAmount.value = 1.0 - exactAbove;
+
+  rainUniforms.uTime.value = t;
+  rainUniforms.uCamPos.value.copy(camera.position);
+  rainUniforms.uIntensity.value = 1.0 - smootherstep(CLOUD_TOP_Y - 38, CLOUD_TOP_Y + 5, exactCamAlt);
+  rainUniforms.uLightning.value = lightning.intensity;
+  rainUniforms.uAbPos.value.copy(_abWorldPos);
+  rainUniforms.uAbIntensity.value = jetState.abIntensity;
+
+  steamUniforms.uLightning.value = lightning.intensity;
+  steamUniforms.uAbPos.value.copy(_abWorldPos);
+  steamUniforms.uAbIntensity.value = jetState.abIntensity;
+
+  // 8. Update Steam, Spray & Sparks
+  updateParticles(dt, t, jetState);
+
+  // 9. Disciplined Post-processing modulation (crisp neon-sharp shock diamonds, localized deck heat shimmer!)
+  bloomPass.strength = 0.30 + jetState.abIntensity * 0.14 + lightning.intensity * 0.08;
+  postPass.uniforms.uTime.value = t;
+  postPass.uniforms.uFlash.value = lightning.intensity;
+  postPass.uniforms.uCloudWhiteout.value = exactInCloud;
+  postPass.uniforms.uChromatic.value = 0.00035 + (t >= 5.2 && t <= 11.0 ? jetState.abIntensity * 0.0014 : 0.0);
+
+  // Localized screen-space heat-shimmer strictly during on-deck side/aft spool-up (5.0-9.4s) so chase-cam wings stay razor-sharp!
+  _projVec.copy(_abWorldPos).project(camera);
+  const deckHeatGate = smoothstep(5.2, 6.2, t) * (1.0 - smoothstep(8.9, 9.5, t));
+  if (_projVec.z < 1.0 && deckHeatGate > 0.01 && jetState.abIntensity > 0.15) {
+    postPass.uniforms.uHeatCenter.value.set(_projVec.x * 0.5 + 0.5, _projVec.y * 0.5 + 0.5);
+    postPass.uniforms.uHeatStrength.value = jetState.abIntensity * deckHeatGate * 0.95;
+  } else {
+    postPass.uniforms.uHeatStrength.value = 0.0;
+  }
+
+  // 10. Seamless 20-Second Loop Fade Curtain (short crisp fade-in 0..0.55s & fade-out 19.4..20s)
+  const fadeIn = 1.0 - smoothstep(0.0, 0.55, t);
+  const fadeOut = smoothstep(19.4, 20.0, t);
+  fadeEl.style.opacity = Math.max(fadeIn, fadeOut).toFixed(3);
+
+  // 11. Update Minimal Tactical HUD
+  if (!hudHidden) {
+    valTimeEl.textContent = `${t.toFixed(1).padStart(4, '0')}s`;
+    const knots = Math.round(jetState.speed * 1.94384);
+    valIasEl.textContent = `${String(knots).padStart(3, '0')} KT`;
+    const altFt = Math.max(60, Math.round(jetState.pos.y * 3.28084));
+    valAltEl.textContent = `${String(altFt).padStart(4, '0')} FT`;
+    valThrEl.textContent = jetState.abIntensity > 0.5 ? `AB ${Math.round(jetState.throttle * 100)}%` : `${Math.round(jetState.throttle * 100)}%`;
+    timelineFillEl.style.width = `${(t / LOOP_DURATION) * 100}%`;
+
+    if (t < 5.0) {
+      phaseTextEl.textContent = 'CATAPULT LOCK & JBD RAISE';
+      phaseTextEl.style.color = '#6ec2ff';
+      phaseDotEl.style.background = '#6ec2ff';
+      phaseDotEl.style.boxShadow = '0 0 10px #42a6ff';
+      actCaptionEl.textContent = 'ACT I // WET FLIGHT DECK SWEEP — STORM SQUALL';
+    } else if (t < 9.0) {
+      phaseTextEl.textContent = 'FULL AFTERBURNER — HOLDBACK TENSION';
+      phaseTextEl.style.color = '#ff8c38';
+      phaseDotEl.style.background = '#ff8c38';
+      phaseDotEl.style.boxShadow = '0 0 12px #ff6e14';
+      actCaptionEl.textContent = 'ACT II // MAX THRUST SPOOL-UP & SHOCK DIAMONDS';
+    } else if (t < 14.0) {
+      phaseTextEl.textContent = t < 11.1 ? 'CATAPULT STROKE — LAUNCH!' : 'AIRBORNE — CLEARING BANK';
+      phaseTextEl.style.color = '#ffaa44';
+      phaseDotEl.style.background = '#ffaa44';
+      phaseDotEl.style.boxShadow = '0 0 12px #ff9224';
+      actCaptionEl.textContent = 'ACT III // BOW LIFTOFF & STORM SEA BANK';
+    } else {
+      phaseTextEl.textContent = exactAbove > 0.45 ? 'ABOVE CLOUD DECK — STARFIELD' : 'STORM CLOUD PUNCH-THROUGH';
+      phaseTextEl.style.color = '#a6d2ff';
+      phaseDotEl.style.background = '#a6d2ff';
+      phaseDotEl.style.boxShadow = '0 0 12px #78b8ff';
+      actCaptionEl.textContent = 'ACT IV // CLOUD BREAKOUT INTO MOONLIT SKY';
+    }
+  }
+}
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const rawDt = (now - lastTime) * 0.001;
+  lastTime = now;
+  const dt = Math.min(rawDt, 0.05);
+
+  // Smooth FPS counter
+  fpsFrames++;
+  fpsAccum += rawDt;
+  if (fpsAccum >= 0.4) {
+    valFpsEl.textContent = Math.round(fpsFrames / fpsAccum);
+    fpsFrames = 0;
+    fpsAccum = 0;
+  }
+
+  elapsed += dt;
+  if (elapsed >= LOOP_DURATION) {
+    elapsed = elapsed % LOOP_DURATION;
+    resetParticles();
+  }
+
+  updateScene(elapsed, dt);
+  composer.render();
+}
+
+// Expose deterministic inspection hook on window for testing/scrubbing if needed
+window.__sceneControl = {
+  setTime(sec) {
+    elapsed = ((sec % LOOP_DURATION) + LOOP_DURATION) % LOOP_DURATION;
+    updateScene(elapsed, 0.016);
+    composer.render();
+  },
+  restart: restartSequence
+};
+
+updateScene(0, 0.016);
+composer.render();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
